@@ -1,0 +1,102 @@
+# Safety Match
+
+**A React button you have to strike a match on before it works.**
+
+[Install](#use-it-in-your-project) · [Props](#props) · [Good to know](#good-to-know)
+
+A safety match only strikes on its own box. This button is the rough brown striker on the side of one. Over the button your pointer becomes a match, and clicking does nothing on its own: hold the button down and drag the match quickly across the strip to strike it. It sparks, catches and burns in your hand. Press while it's lit and the action fires. The flame sets the strip alight, fire runs out through it, print and all, and it burns through to nothing before a fresh strip slides in. Wait too long and the match burns down and goes out.
+
+Built with React and Tailwind CSS. The match, flame and burn are drawn with SVG filters and canvas.
+
+## Run the demo
+
+```bash
+pnpm install
+pnpm dev
+```
+
+## Use it in your project
+
+### With the shadcn CLI
+
+```bash
+npx shadcn@latest add https://raw.githubusercontent.com/dhruxvsharma/safety-match/main/public/r/safety-match.json
+```
+
+This adds `components/safety-match.tsx` and installs `motion`, `clsx` and `tailwind-merge`.
+
+### By hand
+
+The component is one file: [`src/components/safety-match.tsx`](src/components/safety-match.tsx). Copy it into your project and install its dependencies:
+
+```bash
+pnpm add motion clsx tailwind-merge
+```
+
+It needs React 19 and Tailwind CSS v4. It imports `cn` from `@/lib/utils`, the usual shadcn/ui helper:
+
+```ts
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+```
+
+The focus ring uses the shadcn/ui `ring` and `background` theme colours. If your project doesn't define them, see [`src/index.css`](src/index.css).
+
+```tsx
+import { SafetyMatch } from "@/components/safety-match";
+
+export function Deploy() {
+  return (
+    <SafetyMatch
+      burnTime={8000}
+      onStrike={() => console.log("match lit")}
+      onBurnOut={() => console.log("match went out unused")}
+      onClick={() => deploy()}
+    >
+      Light
+    </SafetyMatch>
+  );
+}
+```
+
+## Props
+
+Any other `<button>` attributes are passed through to the button.
+
+| Prop | Type | Default | Description |
+| --- | --- | --- | --- |
+| `children` | `React.ReactNode` | `"Light"` | The action, printed on the strip. |
+| `burnTime` | `number` | `8000` | Milliseconds a struck match burns before it goes out on its own. |
+| `onStrike` | `() => void` | - | Fired the moment a match catches. |
+| `onBurnOut` | `() => void` | - | Fired when a lit match goes out before it was used: burnt down, blown out, dropped, or put out with <kbd>Escape</kbd>. |
+| `onClick` | `React.MouseEventHandler` | - | Fired only when the button is pressed with a lit match. Clicks without one never reach it. |
+| `disabled` | `boolean` | `false` | Dims the button and ignores every strike and press. |
+| `className` | `string` | - | Extra classes for the button. |
+
+## Good to know
+
+- Striking takes a real stroke: hold the button down and drag at least a short way across the strip, quickly. A slow drag only scratches the grit and throws off the odd spark.
+- A plain click with no match lit shows how it's done: a hint reads "Strike to light" and a demo stroke runs across the strip. Keep clicking and the hints get more specific, until the box gives up and strikes one for you.
+- A lit match goes out on its own after `burnTime`. It also goes out if you swing it too hard or move off the button with it, and the spent match drops away, tumbling and trailing smoke. Each of these fires `onBurnOut`.
+- Pressed, the strip doesn't burn all at once. It browns and gives off pale fumes first, then catches with a soft whoomp. Fire runs out from the press point and the char burns through in uneven patches ringed with embers, shedding flakes of ash. Then a fresh strip slides in and settles with a knock through the box. The button ignores input until it's in, about three seconds.
+- **Keyboard:** <kbd>Enter</kbd> or <kbd>Space</kbd> strikes a match for you, pressing again fires the action, and <kbd>Escape</kbd> shakes the match out. Screen readers are told whether a match is lit and what to do next, and the hints are announced as they appear.
+- **Touch:** put a finger on the strip to take out a match and drag to strike it. Lift without striking and the match goes back in the box.
+- **Reduced motion:** pressing leaves a scorch mark that fades instead of burning the strip away, and the match is put out at once.
+- The box is the same dark printed card in light and dark mode, like a real matchbox, with a softer shadow in light mode.
+- The button is 48px tall and at least 256px wide. A wider label or a `className` width works, and the strip, its burn and the fresh strip all follow the button's size.
+- The flame, smoke and sparks rise up to 64px beyond the button's edge, so leave some room around it and don't put it inside a container that clips overflow.
+- It only animates while something is happening, and sits idle otherwise.
+
+## Author
+
+Made by **Dhruv Sharma**. Find me on [X](https://x.com/Dhruxvsharma), [LinkedIn](https://www.linkedin.com/in/dhruxvsharma/) and [GitHub](https://github.com/dhruxvsharma).
+
+If you use it, a star on the repo helps other people find it.
+
+## License
+
+[MIT](LICENSE)

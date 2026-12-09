@@ -1,0 +1,57 @@
+{
+  "name": "safety-match",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A React button you have to strike a match on before it works. Strike it across the box, press while it burns, and the strip goes up in flames. Built with Tailwind CSS; installs with the shadcn CLI.",
+  "keywords": [
+    "react",
+    "react-component",
+    "button",
+    "shadcn",
+    "shadcn-ui",
+    "tailwindcss",
+    "animation",
+    "canvas",
+    "svg-filters",
+    "confirm-button",
+    "matchbox",
+    "ui-component"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dhruxvsharma/safety-match.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dhruxvsharma/safety-match/issues"
+  },
+  "author": {
+    "name": "Dhruv Sharma",
+    "url": "https://github.com/dhruxvsharma"
+  },
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && node scripts/build-registry.mjs && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "registry": "node scripts/build-registry.mjs"
+  },
+  "dependencies": {
+    "clsx": "^2.1.1",
+    "motion": "^13.5.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "tailwind-merge": "^3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
