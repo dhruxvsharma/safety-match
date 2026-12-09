@@ -164,7 +164,7 @@ const SPARK_SPEED = 0.32;
 /** How far one stroke must travel before it can catch, in px. */
 const STRIKE_DISTANCE = 28;
 /** The striker sits inside the printed sleeve by this much. */
-const INSET = 5;
+const INSET = 3;
 /** Room around the button for sparks and smoke to fly into. */
 const PAD = 64;
 /** After the action fires, the striker rests for this long. */
@@ -173,8 +173,28 @@ const COOLDOWN = RENEW_AT + RENEW_MS;
 const BALANCE = 30;
 /** A dropped match falls for this long, in s, fading out over the end of it. */
 const FALL_S = 0.95;
-/** How long a fresh match takes to come up into the fingers. */
-const ARRIVE_MS = 340;
+/**
+ * A fresh match is drawn from the box: it slides lengthwise into the fingers off the
+ * box, then lifts to the hold, swinging into the grip. `ARRIVE_MS` is the whole move;
+ * the rest are the shares of it each part takes, and how far it comes from.
+ */
+const ARRIVE_MS = 520;
+/** How far back along the stick, towards the hand, the head starts, in px. */
+const ARRIVE_SLIDE = 22;
+/** And how far below its line, so it comes up in a slight curve rather than a ruled line. */
+const ARRIVE_DROP = 5;
+/** It comes in pointing a little further down, from the box, and swings up to the hold. */
+const ARRIVE_TURN = 11;
+/** Shares of the move: sliding in, fading in, and lifting off the box (start and end). */
+const ARRIVE_SLIDE_END = 0.7;
+const ARRIVE_FADE_END = 0.3;
+const ARRIVE_LIFT = [0.18, 1] as const;
+/** After the old match drops, the hand is empty this long before the next comes. */
+const REFILL_MS = 200;
+/** Pressing mid-arrival hurries the match into the hand this many times faster. */
+const ARRIVE_HURRY = 4;
+/** Waits longer than this show the system pointer, so the hand is never simply gone. */
+const BARE_HAND_MS = 600;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 /** Most loose bits of flame (the strike's fireball, wisps off the tip) alive at once. */
 const LICKS = 96;
@@ -475,6 +495,12 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       shakeAt: 0,
       /** A fresh match being brought up into the fingers, from `readyAt`. */
       arriving: false,
+      /** How far through its arrival it is, 0 to 1. */
+      arriveP: 0,
+      /** The wait for this match is a long one: show the system pointer meanwhile. */
+      longWait: false,
+      /** The system pointer is showing. */
+      bare: false,
       flash: 0,
       /** The strip burning: where it caught (in the strip's own px), when, and how far the fire must go. */
       stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; seated?: boolean },
@@ -693,6 +719,13 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       s.alpha = 0;
       s.readyAt = performance.now() + delay;
       s.arriving = !reduceMotion;
+      s.arriveP = 0;
+      s.longWait = delay > BARE_HAND_MS;
+      // It comes in turned down from the box: start it there, so the swing up is its own.
+      if (!reduceMotion) {
+        s.angle = MATCH_ANGLE + ARRIVE_TURN;
+        s.angleVel = 0;
+      }
       s.headChar = 0;
       s.headAge = 0;
       s.emberHeat = 0;
@@ -700,8 +733,11 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       s.cracks = crackle();
     };
 
-    /** Let go of the match: it falls away, trailing smoke if it was burning. */
-    const dropMatch = () => {
+    /**
+     * Let go of the match: it falls away, trailing smoke if it was burning. The next
+     * comes `refill` ms later.
+     */
+    const dropMatch = (refill = REFILL_MS) => {
       const s = sim.current;
       const match = matchRef.current;
       const button = buttonRef.current;
@@ -762,7 +798,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         }
       }
       if (s.lit) puff(burnPoint().x, burnPoint().y, 3, 0.8);
-      freshMatch(420);
+      freshMatch(refill);
     };
 
     /** Stand the flame up straight at the root, at rest. */
@@ -903,7 +939,9 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         scorch?.style.setProperty("--sx", `${cx}px`);
         scorch?.style.setProperty("--sy", `${cy}px`);
         scorch?.animate([{ opacity: 0.85 }, { opacity: 0.85, offset: 0.5 }, { opacity: 0 }], { duration: 2400 });
-        shakeOut(() => dropMatch());
+        // The next match is in hand as the box takes presses again.
+        const pressedAt = performance.now();
+        shakeOut(() => dropMatch(Math.max(REFILL_MS, pressedAt + 2400 - performance.now())));
         later(() => go("idle"), 2400);
         kick();
         return;
@@ -985,7 +1023,10 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       later(() => {
         if (s.stripBurn === thisBurn) setRenewing(true);
       }, HOLE_AT + HOLE_MS * 0.75);
-      shakeOut(() => dropMatch());
+      // The next match waits for the fresh strip: it slides into the fingers as the strip
+      // knocks home, and is in hand as the box takes presses again.
+      const pressedAt = performance.now();
+      shakeOut(() => dropMatch(Math.max(REFILL_MS, pressedAt + COOLDOWN - ARRIVE_MS * 0.55 - performance.now())));
       later(() => {
         go("idle");
         setRenewing(false);
@@ -1002,6 +1043,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const h = button.offsetHeight;
       s.present = true;
       s.readyAt = 0;
+      s.arriving = false;
       s.x = INSET + 22;
       s.y = h * 0.6;
       s.lastX = s.x;
@@ -1286,12 +1328,43 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         }
       }
 
+      // A fresh match on its way in. Walk off and it's simply there when you come back;
+      // press and it hurries into the hand.
+      if (s.arriving) {
+        if (!s.present) s.arriving = false;
+        else if (now >= s.readyAt) {
+          s.arriveP = Math.min(1, s.arriveP + ((dt * 1000) / ARRIVE_MS) * (s.pressed ? ARRIVE_HURRY : 1));
+          if (s.arriveP >= 1) s.arriving = false;
+        }
+      }
+      const arriveK = s.arriving ? s.arriveP : 1;
       const ready = s.present && now >= s.readyAt;
-      s.alpha += ((ready ? 1 : 0) - s.alpha) * Math.min(1, dt * 16);
+      if (s.arriving && ready) {
+        // Fades in while it's still low and moving, so it never sits there fully drawn.
+        const f = clamp(arriveK / ARRIVE_FADE_END, 0, 1);
+        s.alpha = f * f * (3 - 2 * f);
+      } else {
+        s.alpha += ((ready ? 1 : 0) - s.alpha) * Math.min(1, dt * 16);
+      }
+      // A long wait with nothing in hand (the strip burning) gives the pointer back, until
+      // the next match's head comes in to take its place.
+      const bare = s.present && s.longWait && s.pointerType === "mouse" && s.alpha < 0.5 && !disabled;
+      if (!bare && s.alpha >= 0.5) s.longWait = false;
+      if (bare !== s.bare) {
+        s.bare = bare;
+        const button = buttonRef.current;
+        if (button) button.style.cursor = bare ? "default" : "";
+      }
       s.vx *= Math.pow(0.02, dt);
 
       // The match swings on the fingers like a short pendulum.
       let targetAngle = MATCH_ANGLE + clamp(s.vx * 10, -18, 18) - (s.pressed && !s.lit ? 12 : 0);
+      // Arriving, it's turned down towards the box, and let go to swing up into the grip
+      // partway through the slide, so the pendulum carries it through and settles it.
+      if (arriveK < 1) {
+        const t = clamp(arriveK / (ARRIVE_SLIDE_END * 0.45), 0, 1);
+        targetAngle += ARRIVE_TURN * (1 - t) * (1 - t);
+      }
       if (s.shakeAt && now - s.shakeAt < 300 && !reduceMotion) {
         targetAngle += Math.sin((now - s.shakeAt) / 22) * 26;
       }
@@ -1333,22 +1406,32 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const match = matchRef.current;
       if (match) {
         s.press += ((s.pressed ? 1 : 0) - s.press) * Math.min(1, dt * (reduceMotion ? 60 : 16));
-        // Held up off the box it is a touch nearer the eye; pressed down, it meets the grit.
-        const lift = 1.035 - 0.035 * s.press;
-        // A fresh one comes up from below into the fingers, turning to the hold, rather
-        // than appearing where the last one was. Pressed, it's in hand at once.
-        let rise = 0;
-        if (s.arriving) {
-          const k = clamp((now - s.readyAt) / ARRIVE_MS, 0, 1);
-          rise = s.pressed ? 0 : Math.pow(1 - k, 3);
-          if (k >= 1 || s.pressed) s.arriving = false;
-        }
-        match.style.opacity = s.alpha.toFixed(3);
-        match.style.transform = `translate(${(s.x - 4 * rise).toFixed(2)}px, ${(s.y + 18 * rise).toFixed(2)}px) rotate(${(s.angle + 10 * rise).toFixed(2)}deg) scale(${(lift * (1 - 0.06 * rise)).toFixed(4)})`;
-        // Light from above and to the left: the shadow falls down and right, long and soft
-        // while the match is held up, short and dark once it's pressed to the box.
-        // It is drawn inside the rotated match, so turn the offset back into its frame.
+        // A fresh one is drawn from the box rather than appearing where the last one was:
+        // it slides lengthwise into the fingers, head last, on a slight curve up, and
+        // lifts off the box to the hold as it comes. The head always lands on the pointer.
         const a = (s.angle * Math.PI) / 180;
+        let dx = 0;
+        let dy = 0;
+        let held = 1;
+        if (arriveK < 1) {
+          const u = clamp(arriveK / ARRIVE_SLIDE_END, 0, 1);
+          const along = ARRIVE_SLIDE * (1 - u) ** 3;
+          const below = ARRIVE_DROP * (1 - u) ** 2;
+          dx = Math.cos(a) * along - Math.sin(a) * below;
+          dy = Math.sin(a) * along + Math.cos(a) * below;
+          const l = clamp((arriveK - ARRIVE_LIFT[0]) / (ARRIVE_LIFT[1] - ARRIVE_LIFT[0]), 0, 1);
+          held = l * l * (3 - 2 * l);
+        }
+        // Held up off the box it is a touch nearer the eye; pressed down, it meets the grit.
+        // A fresh match starts down on the box like a pressed one, and rises from there.
+        const height = Math.max(s.press, 1 - held);
+        const scale = 1.035 - 0.035 * height;
+        match.style.opacity = s.alpha.toFixed(3);
+        match.style.transform = `translate(${(s.x + dx).toFixed(2)}px, ${(s.y + dy).toFixed(2)}px) rotate(${s.angle.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
+        // Light from above and to the left: the shadow falls down and right, long and soft
+        // while the match is held up, short and dark once it's down on the box, so a fresh
+        // match's shadow peels away from it as it lifts.
+        // It is drawn inside the rotated match, so turn the offset back into its frame.
         const place = (node: SVGGElement | null, ox: number, oy: number, opacity: number) => {
           if (!node) return;
           const lx = ox * Math.cos(a) + oy * Math.sin(a);
@@ -1356,7 +1439,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           node.setAttribute("transform", `translate(${lx.toFixed(2)} ${ly.toFixed(2)})`);
           node.setAttribute("opacity", opacity.toFixed(3));
         };
-        const p = s.press;
+        const p = height;
         place(farShadowRef.current, 4.5 - 3 * p, 8 - 5.5 * p, 0.42 * (1 - p) + 0.12);
         place(nearShadowRef.current, 1 + 0.6 * (1 - p), 1.6 + 1.2 * (1 - p), 0.18 + 0.42 * p);
       }
@@ -2170,7 +2253,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       s.speed = s.speed * 0.55 + (dist / dtMs) * 0.45;
       s.vx = s.vx * 0.6 + (dx / dtMs) * 0.4;
       s.moved += dist;
-      if (s.pressed && !s.lit && !s.spent && stateRef.current !== "fired" && now >= s.readyAt && onStriker(p.x, p.y)) {
+      if (s.pressed && !s.lit && !s.spent && !s.arriving && stateRef.current !== "fired" && now >= s.readyAt && onStriker(p.x, p.y)) {
         scratch(s.lastX, s.lastY, p.x, p.y, s.speed);
         s.stroke = s.speed > 0.2 ? s.stroke + dist : s.stroke * 0.5;
         if (s.speed > SPARK_SPEED && Math.random() < (s.speed - SPARK_SPEED) * 1.6) {
@@ -2306,7 +2389,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         onKeyDown={handleKeyDown}
         onBlur={handleBlur}
         className={cn(
-          "group/match relative isolate inline-flex h-12 min-w-64 touch-none items-center justify-center rounded-[11px] px-6 outline-none select-none",
+          "group/match relative isolate inline-flex h-12 min-w-64 touch-none items-center justify-center rounded-[13.5px] px-6 outline-none select-none",
           // The box's printed sleeve: black ink on card, with a soft light from above.
           "bg-[radial-gradient(120%_100%_at_50%_0%,rgb(255_255_255/0.07),transparent_60%),linear-gradient(to_bottom,#24211f,#131110)]",
           "shadow-[0_0_0_1px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.1),0_1px_1px_rgb(0_0_0/0.16),0_2px_4px_-1px_rgb(0_0_0/0.12),0_8px_16px_-6px_rgb(0_0_0/0.2)]",
@@ -2321,25 +2404,25 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             dot at each end, and the corners rubbed back to the grey card underneath. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[11px] opacity-25 mix-blend-soft-light"
+          className="pointer-events-none absolute inset-0 rounded-[13.5px] opacity-25 mix-blend-soft-light"
           style={{ backgroundImage: PAPER, backgroundSize: "160px 160px" }}
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-[2px] rounded-[9px] border-[0.5px] border-[#e8d6b4]/[0.16]"
+          className="pointer-events-none absolute inset-[1.25px] rounded-[12.25px] border-[0.5px] border-[#e8d6b4]/[0.16]"
         />
         <span aria-hidden className="pointer-events-none absolute top-1/2 left-[2.5px] size-[1.5px] -translate-y-1/2 rounded-full bg-[#e8d6b4]/25" />
         <span aria-hidden className="pointer-events-none absolute top-1/2 right-[2.5px] size-[1.5px] -translate-y-1/2 rounded-full bg-[#e8d6b4]/25" />
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[11px] [background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
+          className="pointer-events-none absolute inset-0 rounded-[13.5px] [background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
         />
 
         {/* The striker: red phosphorus and powdered glass, glued to the side of the box. */}
         <span
           ref={strikerRef}
           aria-hidden
-          className="pointer-events-none absolute inset-[5px] overflow-hidden rounded-[6px] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
+          className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-[10.5px] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
         >
           <svg className="absolute inset-0 h-full w-full" aria-hidden>
             <defs>
@@ -2503,7 +2586,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             something to say, and the rules step aside to make room. */}
         <span
           ref={labelRef}
-          className="relative z-[1] flex items-center gap-[7px] text-[11.5px] leading-none font-semibold tracking-[0.26em] text-[#ecdcbf] uppercase tabular-nums"
+          className="relative z-[1] flex items-center gap-[7px] text-[14px] leading-none font-semibold tracking-[0.14em] text-[#ecdcbf] uppercase tabular-nums"
           style={{ textShadow: PRESSED }}
         >
           <span
@@ -2544,13 +2627,13 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             className="relative -my-[3px] py-[3px] transition-[width] duration-300 ease-[cubic-bezier(0.3,0.7,0.2,1)] [overflow-x:visible] [overflow-y:clip]"
           >
             {/* The trailing tracking would push the word off centre; pull it back. */}
-            <span ref={wordRef} className={cn("-mr-[0.26em] block", showing !== "word" && "opacity-0")} style={INK}>
+            <span ref={wordRef} className={cn("-mr-[0.14em] block", showing !== "word" && "opacity-0")} style={INK}>
               {children}
             </span>
             <span
               ref={hintRef}
               aria-hidden
-              className={cn("absolute top-[3px] left-1/2 -mr-[0.26em] whitespace-nowrap [transform:translateX(-50%)]", showing !== "hint" && "opacity-0")}
+              className={cn("absolute top-[3px] left-1/2 -mr-[0.14em] whitespace-nowrap [transform:translateX(-50%)]", showing !== "hint" && "opacity-0")}
               style={INK}
             >
               {hintText}
@@ -2559,7 +2642,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             <span
               ref={pressRef}
               aria-hidden
-              className={cn("absolute top-[3px] left-1/2 -mr-[0.26em] whitespace-nowrap [transform:translateX(-50%)]", showing !== "press" && "opacity-0")}
+              className={cn("absolute top-[3px] left-1/2 -mr-[0.14em] whitespace-nowrap [transform:translateX(-50%)]", showing !== "press" && "opacity-0")}
               style={INK}
             >
               {typeof children === "string" ? `Press to ${children}` : "Press now"}
@@ -2599,7 +2682,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           </span>
         </span>
         {/* The strip burning, over the print and all, and the empty slot it leaves. */}
-        <span ref={burnRef} aria-hidden className="pointer-events-none absolute inset-[5px] z-[1] overflow-hidden rounded-[6px] opacity-0">
+        <span ref={burnRef} aria-hidden className="pointer-events-none absolute inset-[3px] z-[1] overflow-hidden rounded-[10.5px] opacity-0">
           <svg className="absolute inset-0 h-full w-full">
             <defs>
               <radialGradient ref={burnReachRef} id={`${id}-stripreach`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1">
