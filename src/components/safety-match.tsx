@@ -367,8 +367,8 @@ const TURN_PERSPECTIVE = 560;
 const RENEW_MS = TURN_MS + TURN_ROCK_MS * 1.2;
 /** The light over the table: up and a little toward you, as a slope from the eye. */
 const LIGHT_UP = (35 * Math.PI) / 180;
-/** Every face of the box turns together, off transforms set on the button. */
-const FLIP = "[transform:var(--flip)] [backface-visibility:hidden]";
+/** A face of the box, marked `data-face`: the frame loop turns them all together. */
+const FLIP = "[backface-visibility:hidden]";
 /** A cubic bezier ease, as CSS has it: how far along at `x` of the time. */
 const bezier = (x1: number, y1: number, x2: number, y2: number) => {
   const at = (a: number, b: number, t: number) => 3 * a * (1 - t) ** 2 * t + 3 * b * (1 - t) * t * t + t ** 3;
@@ -617,6 +617,12 @@ type Puff = {
 };
 
 
+/** The layers that make the box, that turn over with it (see FLIP). */
+const flipLayers = (button: HTMLElement) => Array.from(button.querySelectorAll<HTMLElement>("[data-face]"));
+
+/** The canvases are drawn at the screen's pixel density, up to 2x. */
+const canvasDpr = () => Math.min(2, window.devicePixelRatio || 1);
+
 /** A used box: a few old scuffs from earlier strikes, worn into the grit. */
 function wear(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext("2d");
@@ -625,7 +631,7 @@ function wear(canvas: HTMLCanvasElement) {
   ctx.clearRect(0, 0, w, h);
   ctx.lineCap = "round";
   // Hairline scratches: the canvas is drawn at device pixels, so widths scale by dpr.
-  const dpr = w / Math.max(1, canvas.offsetWidth || w);
+  const dpr = canvasDpr();
   for (let i = 0; i < 9; i++) {
     const y = h * (0.3 + Math.random() * 0.45);
     const x = w * (0.15 + Math.random() * 0.55);
@@ -749,6 +755,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       alpha: 0,
       over: false,
       pointerType: "mouse",
+      /** The button's size, kept as it resizes: read every frame, it would force a layout. */
+      size: { w: 0, h: 0 },
       x: 0,
       y: 0,
       lastX: 0,
@@ -789,7 +797,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       bare: false,
       flash: 0,
       /** The strip burning: where it caught (in the strip's own px), when, and how far the fire must go. */
-      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; turned?: boolean; shook?: number; landed?: boolean },
+      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; turned?: boolean; shook?: number; landed?: boolean; layers?: HTMLElement[] },
       /** Flames licking up off the burning edge. */
       blaze: [] as Lick[],
       fallen: [] as Fallen[],
@@ -845,7 +853,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const striker = strikerRef.current;
       if (!button || !striker) return;
       const fit = () => {
-        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const dpr = canvasDpr();
+        sim.current.size = { w: button.offsetWidth, h: button.offsetHeight };
         for (const canvas of [fxRef.current, flameRef.current]) {
           if (!canvas) continue;
           canvas.width = Math.round((button.offsetWidth + PAD * 2) * dpr);
@@ -884,7 +893,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const canvas = streakRef.current;
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return;
-      const dpr = canvas.width / Math.max(1, strikerRef.current?.offsetWidth ?? 1);
+      const dpr = canvasDpr();
       const ox = INSET;
       const oy = INSET;
       ctx.lineCap = "round";
@@ -1916,7 +1925,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const flameCanvas = flameRef.current;
       const fctx = flameCanvas?.getContext("2d");
       if (flameCanvas && fctx) {
-        const dpr = flameCanvas.width / (button.offsetWidth + PAD * 2);
+        const dpr = flameCanvas.width / (s.size.w + PAD * 2);
         fctx.setTransform(dpr, 0, 0, dpr, PAD * dpr, PAD * dpr);
         fctx.globalCompositeOperation = "source-over";
         fctx.clearRect(-PAD, -PAD, flameCanvas.width / dpr, flameCanvas.height / dpr);
@@ -2241,14 +2250,19 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             // No turn: the box dims, and comes back up fresh.
             if (shade) shade.style.opacity = (0.85 * Math.sin(Math.PI * clamp(r / RENEW_MS, 0, 1))).toFixed(3);
           } else {
-            const h = button.offsetHeight;
+            const h = s.size.h;
             const depth = BOX_DEPTH / 2;
             // The box's middle is half its depth below the face, lifted toward you.
             const centre = `perspective(${TURN_PERSPECTIVE}px) translateZ(${(lift - depth).toFixed(2)}px) rotateZ(${roll.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) rotateX(${tilt.toFixed(2)}deg)`;
-            button.style.setProperty("--flip", `${centre} translateZ(${depth}px)`);
+            // Set on each layer itself: set once on the button, as a custom property every
+            // node inside it inherits, it would restyle the whole box each frame.
+            const flip = `${centre} translateZ(${depth}px)`;
+            burn.layers ??= flipLayers(button);
+            for (const el of burn.layers) el.style.transform = flip;
             // Its edges, top and bottom: whichever turns toward you shows.
-            button.style.setProperty("--edge-top", `${centre} translateY(${(-h / 2).toFixed(1)}px) rotateX(90deg)`);
-            button.style.setProperty("--edge-bottom", `${centre} translateY(${(h / 2).toFixed(1)}px) rotateX(-90deg)`);
+            const [edgeTop, edgeBottom] = edgeRefs.current;
+            if (edgeTop) edgeTop.style.transform = `${centre} translateY(${(-h / 2).toFixed(1)}px) rotateX(90deg)`;
+            if (edgeBottom) edgeBottom.style.transform = `${centre} translateY(${(h / 2).toFixed(1)}px) rotateX(-90deg)`;
             // Lit from above: a face takes the light as it tips back toward it, then goes
             // dark as it turns away; an edge is lit as it faces up.
             const rest = Math.cos(LIGHT_UP);
@@ -2292,7 +2306,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             // Set down, it puffs a little dust out from under it.
             if (!burn.landed && r >= TURN_MS) {
               burn.landed = true;
-              const w = button.offsetWidth;
+              const w = s.size.w;
               for (const x of [w * 0.12, w * 0.5, w * 0.88]) {
                 puff(x, h + 1, 1, 0.42, (x - w / 2) * 0.12, 14, "150, 140, 132");
               }
@@ -2305,7 +2319,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         }
         if (age > COOLDOWN + 30) {
           s.stripBurn = null;
-          for (const name of ["--flip", "--edge-top", "--edge-bottom"]) button?.style.removeProperty(name);
+          if (button) for (const el of [...flipLayers(button), ...edgeRefs.current]) el?.style.removeProperty("transform");
           if (shade) shade.style.opacity = "0";
           if (sheenRef.current) sheenRef.current.style.opacity = "0";
           const shadow = tableShadowRef.current;
@@ -2353,7 +2367,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         f.fanned = (f.heat / f.heat0) * (1.4 + Math.hypot(f.vx, f.vy) / 420) * (0.85 + 0.15 * Math.sin(f.age * 40 + f.spin));
         for (const { node, base } of f.embers) node.setAttribute("opacity", clamp(base * f.fanned, 0, 1).toFixed(3));
         // Smoke only where the canvas reaches, so a puff is never cut off at its edge.
-        f.inReach = f.tipY < button.offsetHeight + PAD - 14 && f.tipX > -PAD + 14 && f.tipX < button.offsetWidth + PAD - 14;
+        f.inReach = f.tipY < s.size.h + PAD - 14 && f.tipX > -PAD + 14 && f.tipX < s.size.w + PAD - 14;
         if (f.heat > 0.06 && f.tip > 0 && f.inReach) {
           f.smokeDue += dt * 34 * f.heat;
           for (; f.smokeDue >= 1; f.smokeDue -= 1) {
@@ -2392,7 +2406,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       }
       const label = labelRef.current;
       if (label && stateRef.current !== "fired") {
-        const near = 1 - clamp(Math.abs(lightAt.x - button.offsetWidth / 2) / 110, 0, 1);
+        const near = 1 - clamp(Math.abs(lightAt.x - s.size.w / 2) / 110, 0, 1);
         const lit = fs * breath * near;
         label.style.textShadow =
           lit > 0.01 ? `${PRESSED}, 0 0 ${(4 + 6 * lit).toFixed(1)}px rgb(255 150 60 / ${(0.5 * lit).toFixed(3)})` : PRESSED;
@@ -2417,7 +2431,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const fx = fxRef.current;
       const ctx = fx?.getContext("2d");
       if (fx && ctx) {
-        const dpr = fx.width / (button.offsetWidth + PAD * 2);
+        const dpr = fx.width / (s.size.w + PAD * 2);
         ctx.setTransform(dpr, 0, 0, dpr, PAD * dpr, PAD * dpr);
         ctx.clearRect(-PAD, -PAD, fx.width / dpr, fx.height / dpr);
         for (const p of s.puffs) {
@@ -2766,6 +2780,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             layer of its own, not the button's background, so that it turns over with the
             box. Every layer of the box fills it, so they all turn about the same centre. */}
         <span
+          data-face
           aria-hidden
           className={cn(
             "pointer-events-none absolute inset-0 rounded-[13.5px]",
@@ -2787,7 +2802,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             aria-hidden
             className={cn(
               "group/cover pointer-events-none absolute inset-x-[4px] top-1/2 overflow-hidden rounded-[3px] bg-[linear-gradient(to_bottom,#1f1b19,#121010)] [backface-visibility:hidden]",
-              i ? "[transform:var(--edge-bottom,scale(0))]" : "[transform:var(--edge-top,scale(0))]",
+              // Flat on the table, the edges are out of sight; the turn stands them up.
+              "[transform:scale(0)]",
             )}
             style={{ height: BOX_DEPTH, marginTop: -BOX_DEPTH / 2 }}
           >
@@ -2809,28 +2825,32 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         {/* The sleeve's print: paper grain, a fine cream rule just inside the edge with a
             dot at each end, and the corners rubbed back to the grey card underneath. */}
         <span
+          data-face
           aria-hidden
           className={cn("pointer-events-none absolute inset-0 rounded-[13.5px] opacity-25 mix-blend-soft-light", FLIP)}
           style={{ backgroundImage: PAPER, backgroundSize: "160px 160px" }}
         />
         <span
+          data-face
           aria-hidden
           className={cn("pointer-events-none absolute inset-[1.25px] rounded-[12.25px] border-[0.5px] border-[#e8d6b4]/[0.16]", FLIP)}
         />
-        <span aria-hidden className={cn("pointer-events-none absolute inset-0 flex items-center justify-between px-[2.5px]", FLIP)}>
+        <span data-face aria-hidden className={cn("pointer-events-none absolute inset-0 flex items-center justify-between px-[2.5px]", FLIP)}>
           <span className="size-[1.5px] rounded-full bg-[#e8d6b4]/25" />
           <span className="size-[1.5px] rounded-full bg-[#e8d6b4]/25" />
         </span>
         <span
+          data-face
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[13.5px] [transform:var(--flip)] [backface-visibility:hidden] [background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
+          className="pointer-events-none absolute inset-0 rounded-[13.5px] [backface-visibility:hidden] [background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
         />
 
         {/* The striker: red phosphorus and powdered glass, glued to the side of the box. */}
         <span
+          data-face
           ref={strikerRef}
           aria-hidden
-          className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-[10.5px] [transform:var(--flip)] [backface-visibility:hidden] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
+          className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-[10.5px] [backface-visibility:hidden] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
         >
           <svg className="absolute inset-0 h-full w-full" aria-hidden>
             <defs>
@@ -2995,8 +3015,9 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             matchbox label is set. A hint takes its place for a moment when there's
             something to say, and the rules step aside to make room. */}
         <span
+          data-face
           ref={labelRef}
-          className="relative z-[1] flex items-center gap-[7px] text-[14px] leading-none font-semibold tracking-[0.14em] text-[#ecdcbf] uppercase tabular-nums [transform:var(--flip)] [backface-visibility:hidden]"
+          className="relative z-[1] flex items-center gap-[7px] text-[14px] leading-none font-semibold tracking-[0.14em] text-[#ecdcbf] uppercase tabular-nums [backface-visibility:hidden]"
           style={{ textShadow: PRESSED }}
         >
           <span
@@ -3092,7 +3113,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           </span>
         </span>
         {/* The strip burning, over the print and all, and the empty slot it leaves. */}
-        <span ref={burnRef} aria-hidden className="pointer-events-none absolute inset-[3px] z-[1] overflow-hidden rounded-[10.5px] opacity-0 [transform:var(--flip)] [backface-visibility:hidden]">
+        <span data-face ref={burnRef} aria-hidden className="pointer-events-none absolute inset-[3px] z-[1] overflow-hidden rounded-[10.5px] opacity-0 [backface-visibility:hidden]">
           <svg className="absolute inset-0 h-full w-full">
             <defs>
               <radialGradient ref={burnReachRef} id={`${id}-stripreach`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1">
@@ -3193,9 +3214,10 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           </svg>
         </span>
         {/* The box's face in shadow, as it turns away from the light over it. */}
-        <span ref={shadeRef} aria-hidden className={cn("pointer-events-none absolute inset-0 z-[1] rounded-[13.5px] bg-black opacity-0", FLIP)} />
+        <span data-face ref={shadeRef} aria-hidden className={cn("pointer-events-none absolute inset-0 z-[1] rounded-[13.5px] bg-black opacity-0", FLIP)} />
         {/* And catching the light, as it tips back toward it. */}
         <span
+          data-face
           ref={sheenRef}
           aria-hidden
           className={cn(
