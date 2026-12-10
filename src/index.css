@@ -2,17 +2,47 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* The theme colours the button's focus ring uses, as in shadcn/ui. */
+/* The theme colours the page and the button's focus ring use, as in shadcn/ui. */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-ring: var(--ring);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-faint: var(--faint);
+  --color-strong: var(--strong);
+  --color-code: var(--code);
+  --color-line: var(--line);
+  --color-well: var(--well);
 }
 
 :root {
+  --background: #f5f1ea;
+  --foreground: #1d1714;
+  --ring: #c46f2a;
+  --muted: #5f5249;
+  --subtle: #85776b;
+  --faint: #a1938a;
+  --strong: #3a2f28;
+  --code: #4a3d34;
+  --line: rgb(60 40 25 / 0.09);
+  --well: rgb(60 40 25 / 0.03);
+  --stage: radial-gradient(80% 70% at 50% 40%, #fffdf9, #efe9df);
+  color-scheme: light;
+}
+
+.dark {
   --background: #0c0a09;
   --foreground: #f2ebe3;
   --ring: #e8a15c;
+  --muted: #b8aca0;
+  --subtle: #8f8377;
+  --faint: #6f655c;
+  --strong: #d9cfc4;
+  --code: #cfc4b8;
+  --line: rgb(255 255 255 / 0.07);
+  --well: rgb(255 255 255 / 0.03);
+  --stage: radial-gradient(80% 70% at 50% 40%, #1d1713, #0c0a09);
   color-scheme: dark;
 }
 

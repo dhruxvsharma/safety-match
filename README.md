@@ -88,7 +88,7 @@ Any other `<button>` attributes are passed through to the button.
 - **Keyboard:** <kbd>Enter</kbd> or <kbd>Space</kbd> strikes a match for you, pressing again fires the action, and <kbd>Escape</kbd> shakes the match out. Screen readers are told whether a match is lit and what to do next, and the hints are announced as they appear.
 - **Touch:** put a finger on the strip to take out a match and drag to strike it. Lift without striking and the match goes back in the box.
 - **Reduced motion:** pressing leaves a scorch mark that fades instead of burning the strip away, and the match is put out at once.
-- The box is the same dark printed card in light and dark mode, like a real matchbox, with a softer shadow in light mode.
+- The box follows your theme. On a light page it's plain ivory card with a fine brown rule inside the edge, and on a dark page (the `dark` variant, as in shadcn/ui) it's printed black. The strip is the same brown on both, as on a real box. The smoke and sparks follow too: grey smoke and orange sparks against a light page, pale smoke and white-hot sparks against a dark one.
 - The button is 48px tall and at least 256px wide. A wider label or a `className` width works, and the strip, its burn and the turn all follow the button's size.
 - The flame, smoke and sparks rise up to 64px beyond the button's edge, so leave some room around it and don't put it inside a container that clips overflow.
 - It only animates while something is happening, and sits idle otherwise.

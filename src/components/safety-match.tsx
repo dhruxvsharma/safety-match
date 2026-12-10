@@ -622,6 +622,12 @@ type Puff = {
 /** The layers that make the box, that turn over with it (see FLIP). */
 const flipLayers = (button: HTMLElement) => Array.from(button.querySelectorAll<HTMLElement>("[data-face]"));
 
+/**
+ * Whether the button sits on a dark page, by whatever the app's `dark:` variant is: it
+ * sets `--match-dark` on the button, so the smoke and sparks drawn in script match the box.
+ */
+const readDark = (button: HTMLElement) => getComputedStyle(button).getPropertyValue("--match-dark").trim() === "1";
+
 /** The canvases are drawn at the screen's pixel density, up to 2x. */
 const canvasDpr = () => Math.min(2, window.devicePixelRatio || 1);
 
@@ -1028,6 +1034,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       alpha: 0,
       over: false,
       pointerType: "mouse",
+      /** On a dark page: smoke is pale against it, sparks white-hot. Read off `--match-dark`. */
+      dark: false,
       /** The button's size, kept as it resizes: read every frame, it would force a layout. */
       size: { w: 0, h: 0 },
       x: 0,
@@ -1128,6 +1136,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const fit = () => {
         const dpr = canvasDpr();
         sim.current.size = { w: button.offsetWidth, h: button.offsetHeight };
+        sim.current.dark = readDark(button);
         for (const canvas of [fxRef.current, flameRef.current]) {
           if (!canvas) continue;
           canvas.width = Math.round((button.offsetWidth + PAD * 2) * dpr);
@@ -1263,8 +1272,9 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           grow: (10 + Math.random() * 12) * size,
           life: 0.9 + Math.random() * 0.8,
           age: 0,
-          alpha: (0.16 + Math.random() * 0.1) * size,
-          tint,
+          // Pale against a dark page; against a light one, smoke shows grey.
+          alpha: (0.16 + Math.random() * 0.1) * size * (s.dark ? 1 : 0.8),
+          tint: s.dark ? tint : tint.split(",").map((c) => Math.round(Number(c) * 0.55)).join(", "),
           curl: Math.random() * Math.PI * 2,
         });
       }
@@ -2936,13 +2946,18 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           if (t >= 1) continue;
           // A white-hot speck cooling to orange, with only a short streak behind it.
           const fade = 1 - t;
-          ctx.strokeStyle = `rgba(255, ${Math.round(196 - t * 90)}, ${Math.round(110 - t * 80)}, ${0.55 * fade})`;
+          ctx.strokeStyle = s.dark
+            ? `rgba(255, ${Math.round(196 - t * 90)}, ${Math.round(110 - t * 80)}, ${0.55 * fade})`
+            : `rgba(240, ${Math.round(120 - t * 50)}, 40, ${0.6 * fade})`;
           ctx.lineWidth = 0.7;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
           ctx.lineTo(p.x - p.vx * 0.006, p.y - p.vy * 0.006);
           ctx.stroke();
-          ctx.fillStyle = `rgba(255, ${Math.round(248 - t * 70)}, ${Math.round(214 - t * 150)}, ${fade})`;
+          // A white-hot speck shows against the dark; in daylight, the orange of it does.
+          ctx.fillStyle = s.dark
+            ? `rgba(255, ${Math.round(248 - t * 70)}, ${Math.round(214 - t * 150)}, ${fade})`
+            : `rgba(250, ${Math.round(150 - t * 60)}, ${Math.round(50 - t * 30)}, ${fade})`;
           ctx.beginPath();
           ctx.arc(p.x, p.y, 0.85 * (1 - t * 0.4), 0, Math.PI * 2);
           ctx.fill();
@@ -3015,6 +3030,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
     const handlePointerEnter = (event: React.PointerEvent<HTMLButtonElement>) => {
       onPointerEnter?.(event);
       const s = sim.current;
+      s.dark = readDark(event.currentTarget);
       s.pointerType = event.pointerType;
       if (disabled || event.pointerType === "touch") return;
       s.over = true;
@@ -3068,6 +3084,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       if (event.pointerType === "mouse" && event.button !== 0) return;
       if (sound) wakeSound();
       const s = sim.current;
+      s.dark = readDark(event.currentTarget);
       event.currentTarget.setPointerCapture?.(event.pointerId);
       const p = local(event);
       s.pointerType = event.pointerType;
@@ -3140,7 +3157,10 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
       onKeyDown?.(event);
-      if (sound && (event.key === "Enter" || event.key === " ")) wakeSound();
+      if (event.key === "Enter" || event.key === " ") {
+        if (sound) wakeSound();
+        sim.current.dark = readDark(event.currentTarget);
+      }
       if (event.key === "Escape" && sim.current.lit) {
         event.preventDefault();
         putOut();
@@ -3181,6 +3201,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         onBlur={handleBlur}
         className={cn(
           "group/match relative isolate inline-flex h-12 min-w-64 touch-none items-center justify-center rounded-[13.5px] px-6 outline-none select-none",
+          "[--match-dark:0] dark:[--match-dark:1]",
           "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           disabled ? "cursor-not-allowed opacity-50" : "cursor-none",
           className,
@@ -3193,16 +3214,19 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-[13.5px] shadow-[0_1px_1px_rgb(0_0_0/0.16),0_2px_4px_-1px_rgb(0_0_0/0.12),0_8px_16px_-6px_rgb(0_0_0/0.2)] dark:shadow-[0_1px_1px_rgb(0_0_0/0.3),0_2px_4px_-1px_rgb(0_0_0/0.25),0_8px_16px_-6px_rgb(0_0_0/0.35)]"
         />
-        {/* The box's printed sleeve: black ink on card, with a soft light from above. It's a
-            layer of its own, not the button's background, so that it turns over with the
-            box. Every layer of the box fills it, so they all turn about the same centre. */}
+        {/* The box's sleeve, with a soft light from above: plain ivory card on a light page,
+            printed black on a dark one. It's a layer of its own, not the button's background,
+            so that it turns over with the box. Every layer of the box fills it, so they all
+            turn about the same centre. */}
         <span
           data-face
           aria-hidden
           className={cn(
             "pointer-events-none absolute inset-0 rounded-[13.5px]",
-            "bg-[radial-gradient(120%_100%_at_50%_0%,rgb(255_255_255/0.07),transparent_60%),linear-gradient(to_bottom,#24211f,#131110)]",
-            "shadow-[0_0_0_1px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.1)]",
+            "bg-[radial-gradient(120%_100%_at_50%_0%,rgb(255_255_255/0.55),transparent_60%),linear-gradient(to_bottom,#f2ebde,#e0d4c0)]",
+            "shadow-[0_0_0_1px_rgb(86_58_38/0.3),inset_0_1px_0_rgb(255_255_255/0.85),inset_0_-1px_0_rgb(120_88_60/0.14)]",
+            "dark:bg-[radial-gradient(120%_100%_at_50%_0%,rgb(255_255_255/0.07),transparent_60%),linear-gradient(to_bottom,#24211f,#131110)]",
+            "dark:shadow-[0_0_0_1px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.1)]",
             FLIP,
           )}
         />
@@ -3218,7 +3242,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             }}
             aria-hidden
             className={cn(
-              "group/cover pointer-events-none absolute inset-x-[4px] top-1/2 overflow-hidden rounded-[3px] bg-[linear-gradient(to_bottom,#1f1b19,#121010)] [backface-visibility:hidden]",
+              "group/cover pointer-events-none absolute inset-x-[4px] top-1/2 overflow-hidden rounded-[3px] [backface-visibility:hidden]",
+              "bg-[linear-gradient(to_bottom,#ece3d4,#d9cbb5)] dark:bg-[linear-gradient(to_bottom,#1f1b19,#121010)]",
               // Flat on the table, the edges are out of sight; the turn stands them up.
               "[transform:scale(0)]",
             )}
@@ -3233,33 +3258,34 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             </span>
             {/* The folds: lit along the top, in shadow along the bottom, the card's cut edge
                 dark all round. */}
-            <span className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_240_215/0.28),inset_0_-1px_1.5px_rgb(0_0_0/0.55),inset_0_0_0_0.5px_rgb(0_0_0/0.6)]" />
+            <span className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_255_255/0.7),inset_0_-1px_1.5px_rgb(90_60_38/0.35),inset_0_0_0_0.5px_rgb(90_60_38/0.4)] dark:shadow-[inset_0_1px_0_rgb(255_240_215/0.28),inset_0_-1px_1.5px_rgb(0_0_0/0.55),inset_0_0_0_0.5px_rgb(0_0_0/0.6)]" />
             <span className="absolute inset-x-0 top-0 h-1/2 bg-[linear-gradient(to_bottom,rgb(255_245_225/0.12),transparent)]" />
             {/* In shade or in the light, by which way it faces. */}
-            <span className="absolute inset-0 bg-black" style={{ opacity: "var(--shade, 0.6)" }} />
+            <span className="absolute inset-0 bg-[#2b1c12] dark:bg-black" style={{ opacity: "var(--shade, 0.6)" }} />
           </span>
         ))}
-        {/* The sleeve's print: paper grain, a fine cream rule just inside the edge with a
-            dot at each end, and the corners rubbed back to the grey card underneath. */}
+        {/* The sleeve's print: paper grain, a fine rule just inside the edge with a dot at
+            each end, and the corners rubbed: dirtied on ivory card, worn back to the grey
+            card underneath black ink. */}
         <span
           data-face
           aria-hidden
-          className={cn("pointer-events-none absolute inset-0 rounded-[13.5px] opacity-25 mix-blend-soft-light", FLIP)}
+          className={cn("pointer-events-none absolute inset-0 rounded-[13.5px] opacity-30 mix-blend-multiply dark:opacity-25 dark:mix-blend-soft-light", FLIP)}
           style={{ backgroundImage: PAPER, backgroundSize: "160px 160px" }}
         />
         <span
           data-face
           aria-hidden
-          className={cn("pointer-events-none absolute inset-[1.25px] rounded-[12.25px] border-[0.5px] border-[#e8d6b4]/[0.16]", FLIP)}
+          className={cn("pointer-events-none absolute inset-[1.25px] rounded-[12.25px] border-[0.5px] border-[#6b4630]/[0.22] dark:border-[#e8d6b4]/[0.16]", FLIP)}
         />
         <span data-face aria-hidden className={cn("pointer-events-none absolute inset-0 flex items-center justify-between px-[2.5px]", FLIP)}>
-          <span className="size-[1.5px] rounded-full bg-[#e8d6b4]/25" />
-          <span className="size-[1.5px] rounded-full bg-[#e8d6b4]/25" />
+          <span className="size-[1.5px] rounded-full bg-[#6b4630]/30 dark:bg-[#e8d6b4]/25" />
+          <span className="size-[1.5px] rounded-full bg-[#6b4630]/30 dark:bg-[#e8d6b4]/25" />
         </span>
         <span
           data-face
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[13.5px] [backface-visibility:hidden] [background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
+          className="pointer-events-none absolute inset-0 rounded-[13.5px] [backface-visibility:hidden] [background:radial-gradient(7px_5px_at_1px_1px,rgb(120_90_62/0.16),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(120_90_62/0.13),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(120_90_62/0.09),transparent)] dark:[background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
         />
 
         {/* The striker: red phosphorus and powdered glass, glued to the side of the box. */}
@@ -3267,7 +3293,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           data-face
           ref={strikerRef}
           aria-hidden
-          className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-[10.5px] [backface-visibility:hidden] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
+          className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-[10.5px] [backface-visibility:hidden] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(70_42_25/0.45),0_1px_0_rgb(255_255_255/0.6)] dark:shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
         >
           <svg className="absolute inset-0 h-full w-full" aria-hidden>
             <defs>
@@ -3631,7 +3657,12 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           </svg>
         </span>
         {/* The box's face in shadow, as it turns away from the light over it. */}
-        <span data-face ref={shadeRef} aria-hidden className={cn("pointer-events-none absolute inset-0 z-[1] rounded-[13.5px] bg-black opacity-0", FLIP)} />
+        <span
+          data-face
+          ref={shadeRef}
+          aria-hidden
+          className={cn("pointer-events-none absolute inset-0 z-[1] rounded-[13.5px] bg-[#2b1c12] opacity-0 dark:bg-black", FLIP)}
+        />
         {/* And catching the light, as it tips back toward it. */}
         <span
           data-face
