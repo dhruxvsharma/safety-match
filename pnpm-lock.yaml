@@ -24,6 +24,12 @@ importers:
         specifier: ^3.7.3
         version: 3.7.3
     devDependencies:
+      '@pikaicons/core-free':
+        specifier: ^0.2.0
+        version: 0.2.0
+      '@pikaicons/react':
+        specifier: ^0.1.0
+        version: 0.1.0(react@19.3.0)
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.4.2(@types/node@26.6.11)(jiti@2.7.0))
@@ -69,6 +75,14 @@ packages:
 
   '@oxc-project/types@0.161.0':
     resolution: {integrity: sha512-9vJdwWhmlmA/bqykS4fdREI7aDvCjoYucXAB8ARsIZWFLx/1NeNXhTPgQab6ZuDp99exJXBlY1mY/oJf7rXYqg==}
+
+  '@pikaicons/core-free@0.2.0':
+    resolution: {integrity: sha512-+k2cdeeRrvgyxGoXnVZkUFGnj41hj0Abhm8wczslOi1r17pJJBVhQheSF0+xVLnRorUbYJIolRwsQCUk8NEYEA==}
+
+  '@pikaicons/react@0.1.0':
+    resolution: {integrity: sha512-nsYPlDDKFCp34oRuVGGVTddOf+7iQpDR3Gue96ofLm6/TRsnRQpYkLhNZ0DrGcwXFe19WBhVKk+FaW9bHdEwwA==}
+    peerDependencies:
+      react: '>=17'
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     resolution: {integrity: sha512-XvouOmCwiV6erLhn4u3gtzT3RE/tXmtG+0HS4r7t1sbUmSLzK4ZUsi8/dexfb/jGEgmjdh+9vWjsOz6pjpHw0Q==}
@@ -688,6 +702,12 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@oxc-project/types@0.161.0': {}
+
+  '@pikaicons/core-free@0.2.0': {}
+
+  '@pikaicons/react@0.1.0(react@19.3.0)':
+    dependencies:
+      react: 19.3.0
 
   '@rolldown/binding-android-arm-eabi@1.4.0':
     optional: true
