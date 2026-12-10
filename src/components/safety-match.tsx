@@ -619,6 +619,109 @@ type Puff = {
 };
 
 
+/**
+ * Where the box is, `r` ms into the turn: how far over (`turn`, 0 to 180), and the tilt
+ * the face layers show it at. Past edge-on it's the other side that's up, so they're
+ * tipped back the other way (`over`). See TURN_MS.
+ */
+const turnPose = (r: number, over = 180 * turnEase(clamp(r / TURN_MS, 0, 1)) > 90) => {
+  let turn: number;
+  if (r < TURN_MS) {
+    turn = 180 * turnEase(r / TURN_MS);
+  } else {
+    // Down on its edge: it rocks past flat and back, from the speed it landed with,
+    // losing most of it each time.
+    const t = r - TURN_MS;
+    const w = (2 * Math.PI) / TURN_ROCK_MS;
+    turn = 180 + (LAND_SPEED / w) * Math.exp(-TURN_DAMP * w * t) * Math.sin(w * t);
+  }
+  const swing = Math.sin(Math.PI * clamp(turn / 180, 0, 1));
+  return {
+    turn,
+    over: r >= TURN_MS || over,
+    tilt: (r >= TURN_MS || over ? turn - 180 : turn),
+    // Pressed a touch into the table as the fingers gather, then lifted, highest as it
+    // goes edge-on, and set down with the turn.
+    lift: turn < 0 ? turn * 0.3 : TURN_LIFT * swing ** 0.85,
+    yaw: TURN_YAW * swing,
+    roll: TURN_ROLL * swing,
+  };
+};
+/** When in the turn it goes edge-on, and the other side comes up. */
+const TURN_EDGE_ON = (() => {
+  let lo = 0;
+  let hi = TURN_MS;
+  for (let i = 0; i < 30; i++) {
+    const mid = (lo + hi) / 2;
+    if (180 * turnEase(mid / TURN_MS) > 90) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+})();
+/**
+ * The whole turn worked out up front, as keyframes, so it runs as animations the browser
+ * plays off the main thread: a phone busy drawing the flame and the smoke can't make the
+ * box stutter. Sampled finely, with the change of side as a step at the moment it's
+ * edge-on.
+ */
+const turnKeyframes = (h: number) => {
+  const step = 1000 / 120;
+  const samples: { r: number; over?: boolean }[] = [];
+  for (let r = 0; r < RENEW_MS; r += step) {
+    if (r < TURN_EDGE_ON && r + step > TURN_EDGE_ON) {
+      samples.push({ r }, { r: TURN_EDGE_ON, over: false }, { r: TURN_EDGE_ON, over: true });
+    } else samples.push({ r });
+  }
+  samples.push({ r: RENEW_MS });
+  const depth = BOX_DEPTH / 2;
+  const rest = Math.cos(LIGHT_UP);
+  const k = {
+    face: [] as Keyframe[],
+    edges: [[], []] as Keyframe[][],
+    edgeShade: [[], []] as Keyframe[][],
+    shade: [] as Keyframe[],
+    sheen: [] as Keyframe[],
+    shadow: [] as Keyframe[],
+  };
+  for (const { r, over } of samples) {
+    const offset = r / RENEW_MS;
+    const { tilt, lift, yaw, roll } = turnPose(r, over);
+    const rad = (tilt * Math.PI) / 180;
+    // The box's middle is half its depth below the face, lifted toward you.
+    const centre = `perspective(${TURN_PERSPECTIVE}px) translateZ(${(lift - depth).toFixed(2)}px) rotateZ(${roll.toFixed(3)}deg) rotateY(${yaw.toFixed(3)}deg) rotateX(${tilt.toFixed(3)}deg)`;
+    k.face.push({ offset, transform: `${centre} translateZ(${depth}px)` });
+    // Its edges, top and bottom: whichever turns toward you shows.
+    k.edges[0].push({ offset, transform: `${centre} translateY(${(-h / 2).toFixed(1)}px) rotateX(90deg)` });
+    k.edges[1].push({ offset, transform: `${centre} translateY(${(h / 2).toFixed(1)}px) rotateX(-90deg)` });
+    // Lit from above: a face takes the light as it tips back toward it, then goes dark
+    // as it turns away; an edge is lit as it faces up.
+    const face = Math.cos(rad - LIGHT_UP) / rest;
+    k.shade.push({ offset, opacity: clamp(0.75 * (1 - face), 0, 0.85).toFixed(3) });
+    k.sheen.push({ offset, opacity: clamp((face - 1) * 3.2, 0, 0.5).toFixed(3) });
+    const lit = [Math.sin(LIGHT_UP - rad), Math.sin(rad - LIGHT_UP)];
+    lit.forEach((l, i) => k.edgeShade[i].push({ offset, opacity: clamp(0.42 - 0.6 * l, 0, 0.6).toFixed(3) }));
+    // Its shadow stays on the table, and spreads and fades as the box comes up off it;
+    // it's as deep as the box is, seen from above.
+    const up = Math.max(0, lift) / TURN_LIFT;
+    const deep = Math.abs(Math.cos(rad)) + (BOX_DEPTH / h) * Math.abs(Math.sin(rad));
+    k.shadow.push({
+      offset,
+      transform: `translateY(${(up * 5).toFixed(2)}px) rotate(${roll.toFixed(3)}deg) scale(${(1 + up * 0.03).toFixed(4)}, ${deep.toFixed(4)})`,
+      opacity: (1 - up * 0.55).toFixed(3),
+    });
+  }
+  return k;
+};
+
+/**
+ * Sets an attribute only if it's changed. The frame loop sets the same values over and over,
+ * and writing one to an SVG filter, even unchanged, has the browser repaint everything it
+ * filters.
+ */
+const attr = (el: Element | null | undefined, name: string, value: string) => {
+  if (el && el.getAttribute(name) !== value) el.setAttribute(name, value);
+};
+
 /** The layers that make the box, that turn over with it (see FLIP). */
 const flipLayers = (button: HTMLElement) => Array.from(button.querySelectorAll<HTMLElement>("[data-face]"));
 
@@ -1078,7 +1181,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       bare: false,
       flash: 0,
       /** The strip burning: where it caught (in the strip's own px), when, and how far the fire must go. */
-      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; turned?: boolean; shook?: number; landed?: boolean; lifted?: boolean; flurry?: number; flurryTo?: number; layers?: HTMLElement[] },
+      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; turned?: boolean; shook?: number; landed?: boolean; lifted?: boolean; flurry?: number; flurryTo?: number; anims?: Animation[] },
       /** Flames licking up off the burning edge. */
       blaze: [] as Lick[],
       fallen: [] as Fallen[],
@@ -1351,11 +1454,11 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         // The copy keeps its own clips and gradients: the live match's are about to
         // reset for the next one.
         const suffix = `-fallen${Math.round(performance.now())}`;
-        ghost.querySelectorAll("[id]").forEach((node) => node.setAttribute("id", node.id + suffix));
+        ghost.querySelectorAll("[id]").forEach((node) => attr(node, "id", node.id + suffix));
         ghost.querySelectorAll("*").forEach((node) => {
           for (const name of ["fill", "stroke", "filter", "clip-path", "mask"]) {
             const value = node.getAttribute(name);
-            if (value?.includes("url(#")) node.setAttribute(name, value.replace(/url\(#([^)]+)\)/, `url(#$1${suffix})`));
+            if (value?.includes("url(#")) attr(node, name, value.replace(/url\(#([^)]+)\)/, `url(#$1${suffix})`));
           }
         });
         ghost.style.opacity = String(s.alpha);
@@ -1614,11 +1717,11 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       s.blazeDue = 0;
       s.ashDue = 0;
       const gradient = burnReachRef.current;
-      gradient?.setAttribute("cx", cx.toFixed(1));
-      gradient?.setAttribute("cy", cy.toFixed(1));
-      gradient?.setAttribute("r", reach.toFixed(1));
+      attr(gradient, "cx", cx.toFixed(1));
+      attr(gradient, "cy", cy.toFixed(1));
+      attr(gradient, "r", reach.toFixed(1));
       for (const transfer of burnFrontRefs.current) {
-        for (const fn of Array.from(transfer?.children ?? []).slice(0, 3)) fn.setAttribute("intercept", "-200");
+        for (const fn of Array.from(transfer?.children ?? []).slice(0, 3)) attr(fn, "intercept", "-200");
       }
       const layer = burnRef.current;
       if (layer) {
@@ -1879,7 +1982,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const unburnt = unburntRef.current;
       if (unburnt) {
         const points = edge.map(([x, y]) => `${x.toFixed(2)} ${(y * 1.3).toFixed(2)}`).join(" L");
-        unburnt.setAttribute("d", showing ? `M${points} L${MATCH_LENGTH + 4} 3.2 L${MATCH_LENGTH + 4} -3.2Z` : `M-10 -4H${MATCH_LENGTH + 4}V4H-10Z`);
+        attr(unburnt, "d", showing ? `M${points} L${MATCH_LENGTH + 4} 3.2 L${MATCH_LENGTH + 4} -3.2Z` : `M-10 -4H${MATCH_LENGTH + 4}V4H-10Z`);
       }
       // Shrunken and warped behind the edge.
       const thin = (x: number) => 0.58 + 0.42 * smooth(front - 17, front - 0.5, x);
@@ -1898,9 +2001,9 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         const edgeIn = edge.map(([x, y]) => `${(x - 0.2).toFixed(2)} ${(y * 0.96).toFixed(2)}`);
         outline = `M${[...tops, ...edgeIn, ...bottoms].join(" L")}Z`;
       }
-      charRef.current?.setAttribute("d", outline);
-      ashRef.current?.setAttribute("d", outline);
-      ashFadeRef.current?.setAttribute("x2", Math.max(4, front - 7).toFixed(2));
+      attr(charRef.current, "d", outline);
+      attr(ashRef.current, "d", outline);
+      attr(ashFadeRef.current, "x2", Math.max(4, front - 7).toFixed(2));
 
       // Cracks across the charcoal: glowing near the edge, black once cold.
       let hot = "";
@@ -1918,8 +2021,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           else cold += segment;
         }
       }
-      hotCracksRef.current?.setAttribute("d", hot);
-      coldCracksRef.current?.setAttribute("d", cold);
+      attr(hotCracksRef.current, "d", hot);
+      attr(coldCracksRef.current, "d", cold);
 
       // The burning edge, with fire creeping up the grain ahead of it.
       const flicker = reduceMotion ? 1 : 0.78 + 0.14 * Math.sin(now / 61) + 0.08 * Math.sin(now / 23 + seed);
@@ -1934,12 +2037,12 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           }
         }
       }
-      emberRef.current?.setAttribute("opacity", showing ? (s.emberHeat * flicker).toFixed(3) : "0");
-      emberRef.current?.querySelectorAll("path").forEach((n) => n.setAttribute("d", rim));
-      hotCracksRef.current?.setAttribute("opacity", (s.emberHeat * (0.55 + 0.45 * flicker)).toFixed(3));
+      attr(emberRef.current, "opacity", showing ? (s.emberHeat * flicker).toFixed(3) : "0");
+      emberRef.current?.querySelectorAll("path").forEach((n) => attr(n, "d", rim));
+      attr(hotCracksRef.current, "opacity", (s.emberHeat * (0.55 + 0.45 * flicker)).toFixed(3));
       // The wood ahead of the edge browns and blisters before it catches.
-      browningRef.current?.setAttribute("x", (front - 1.5).toFixed(2));
-      browningRef.current?.setAttribute("opacity", showing ? smooth(NECK * 0.3, NECK + 3, charLength).toFixed(3) : "0");
+      attr(browningRef.current, "x", (front - 1.5).toFixed(2));
+      attr(browningRef.current, "opacity", showing ? smooth(NECK * 0.3, NECK + 3, charLength).toFixed(3) : "0");
 
       // Bits of glowing charcoal flake off and drop; a cooling edge smokes.
       if (!reduceMotion && showing) {
@@ -2102,8 +2205,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           if (!node) return;
           const lx = ox * Math.cos(a) + oy * Math.sin(a);
           const ly = -ox * Math.sin(a) + oy * Math.cos(a);
-          node.setAttribute("transform", `translate(${lx.toFixed(2)} ${ly.toFixed(2)})`);
-          node.setAttribute("opacity", opacity.toFixed(3));
+          attr(node, "transform", `translate(${lx.toFixed(2)} ${ly.toFixed(2)})`);
+          attr(node, "opacity", opacity.toFixed(3));
         };
         const p = height;
         place(farShadowRef.current, 4.5 - 3 * p, 8 - 5.5 * p, 0.42 * (1 - p) + 0.12);
@@ -2130,16 +2233,16 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         // threshold across it, from above the top to below the bottom.
         const threshold = 1.55 - reach[i] * (1.55 + 1 / edge + 0.25);
         const intercept = (-edge * threshold).toFixed(3);
-        for (const fn of Array.from(transfer.children).slice(0, 3)) fn.setAttribute("intercept", intercept);
+        for (const fn of Array.from(transfer.children).slice(0, 3)) attr(fn, "intercept", intercept);
       });
       s.headChar = reach[3];
       // The glowing paste flickers, and dims as the char closes over it.
-      incandescentRef.current?.setAttribute(
+      attr(incandescentRef.current, 
         "opacity",
         (burning ? (s.lit ? 0.88 + 0.12 * Math.sin(now / 41) * Math.sin(now / 67 + 1) : 0.75) : 0).toFixed(3),
       );
       // Embers in the char: glowing spots that breathe, then go out one by one.
-      headEmbersRef.current?.setAttribute(
+      attr(headEmbersRef.current, 
         "opacity",
         (burning
           ? reach[3] *
@@ -2148,8 +2251,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           : 0
         ).toFixed(3),
       );
-      burntRef.current?.setAttribute("opacity", burning ? "1" : "0");
-      cracksRef.current?.setAttribute(
+      attr(burntRef.current, "opacity", burning ? "1" : "0");
+      attr(cracksRef.current, 
         "opacity",
         s.lit ? (s.headChar * (1 - s.burn) * (0.5 + 0.25 * Math.sin(now / 90) + Math.random() * 0.12)).toFixed(3) : "0",
       );
@@ -2447,21 +2550,21 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         const d = Math.hypot(cx - mid.x, cy - mid.y) || 1;
         const ox = ((cx - mid.x) / d) * 3.2;
         const oy = ((cy - mid.y) / d) * 3.2 + 1;
-        flameShadow.setAttribute(
+        attr(flameShadow, 
           "transform",
           `translate(${(ox * Math.cos(a) + oy * Math.sin(a)).toFixed(2)} ${(-ox * Math.sin(a) + oy * Math.cos(a)).toFixed(2)})`,
         );
-        flameShadow.setAttribute("opacity", clamp(fs * breath * 0.5, 0, 0.6).toFixed(3));
+        attr(flameShadow, "opacity", clamp(fs * breath * 0.5, 0, 0.6).toFixed(3));
       }
 
       // Firelight catches the top of the burnt head, on the side facing the flame.
       const rim = rimRef.current;
       if (rim) {
         const a = (s.angle * Math.PI) / 180;
-        rim.setAttribute("cx", (-Math.sin(a) * 4.6).toFixed(2));
-        rim.setAttribute("cy", (-Math.cos(a) * 4.5).toFixed(2));
-        rim.setAttribute("transform", `rotate(${(-s.angle).toFixed(1)} ${(-Math.sin(a) * 4.6).toFixed(2)} ${(-Math.cos(a) * 4.5).toFixed(2)})`);
-        rim.setAttribute("opacity", clamp(fs * breath * 0.55, 0, 0.6).toFixed(3));
+        attr(rim, "cx", (-Math.sin(a) * 4.6).toFixed(2));
+        attr(rim, "cy", (-Math.cos(a) * 4.5).toFixed(2));
+        attr(rim, "transform", `rotate(${(-s.angle).toFixed(1)} ${(-Math.sin(a) * 4.6).toFixed(2)} ${(-Math.cos(a) * 4.5).toFixed(2)})`);
+        attr(rim, "opacity", clamp(fs * breath * 0.55, 0, 0.6).toFixed(3));
       }
 
       // The strip burning, off two fields that fall away from the spot (see FIELDS):
@@ -2505,22 +2608,22 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           }
           const intercept = (-slope * threshold).toFixed(2);
           for (const fn of Array.from(transfer.children).slice(0, 3)) {
-            fn.setAttribute("slope", slope.toFixed(2));
-            fn.setAttribute("intercept", intercept);
+            attr(fn, "slope", slope.toFixed(2));
+            attr(fn, "intercept", intercept);
           }
         });
         // The hot edge flickers and goes out when the fire runs out of strip; the embers
         // round the holes breathe, and go out as the last of it goes.
         const flick = 0.82 + 0.18 * Math.sin(now / 47) * Math.sin(now / 73 + 1.3);
-        burnGlowRef.current?.setAttribute(
+        attr(burnGlowRef.current, 
           "opacity",
           ((1 - smooth(CATCH_MS + SPREAD_MS - 150, CATCH_MS + SPREAD_MS + 250, age)) * flick).toFixed(3),
         );
-        emberRimRef.current?.setAttribute(
+        attr(emberRimRef.current, 
           "opacity",
           ((1 - smooth(HOLE_AT + HOLE_MS - 300, HOLE_AT + HOLE_MS + 120, age)) * (0.7 + 0.3 * flick)).toFixed(3),
         );
-        coalsRef.current?.setAttribute(
+        attr(coalsRef.current, 
           "opacity",
           (smooth(CATCH_MS + 300, CATCH_MS + SPREAD_MS, age) * (1 - smooth(HOLE_AT + HOLE_MS * 0.4, HOLE_AT + HOLE_MS * 0.9, age)) * flick).toFixed(3),
         );
@@ -2612,45 +2715,25 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         const layer = burnRef.current;
         if (age >= RENEW_AT && age <= COOLDOWN && button) {
           const r = age - RENEW_AT;
-          let turn: number;
-          if (r < TURN_MS) {
-            turn = 180 * turnEase(r / TURN_MS);
-          } else {
-            // Down on its edge: it rocks past flat and back, from the speed it landed
-            // with, losing most of it each time.
-            const t = r - TURN_MS;
-            const w = (2 * Math.PI) / TURN_ROCK_MS;
-            turn = 180 + (LAND_SPEED / w) * Math.exp(-TURN_DAMP * w * t) * Math.sin(w * t);
-          }
-          // How far through the turn, for what comes and goes with it.
-          const over01 = clamp(turn / 180, 0, 1);
-          const swing = Math.sin(Math.PI * over01);
-          // Pressed a touch into the table as the fingers gather, then lifted, highest as
-          // it goes edge-on, and set down with the turn.
-          const lift = turn < 0 ? turn * 0.3 : TURN_LIFT * swing ** 0.85;
-          const yaw = TURN_YAW * swing;
-          const roll = TURN_ROLL * swing;
+          const { tilt } = turnPose(r);
           // It's one face or the other that's up: the one this side of edge-on. (Without
           // the turn, it changes over halfway through, while it's dimmed.)
-          const over = reduceMotion ? r >= RENEW_MS / 2 : turn > 90;
+          const over = reduceMotion ? r >= RENEW_MS / 2 : r >= TURN_EDGE_ON;
           if (over && !burn.turned) {
             // Edge-on, it's the other side: the fresh strip, with old marks of its own.
             burn.turned = true;
             if (layer) layer.style.opacity = "0";
-            coalsRef.current?.setAttribute("opacity", "0");
+            attr(coalsRef.current, "opacity", "0");
             s.side = 1 - s.side;
             scuffRef.current?.style.setProperty("transform", s.side ? "rotate(180deg)" : "");
             const streak = streakRef.current;
             if (streak) wear(streak);
           }
-          const tilt = over ? turn - 180 : turn;
-          const rad = (tilt * Math.PI) / 180;
           if (reduceMotion) {
             // No turn: the box dims, and comes back up fresh.
             if (shade) shade.style.opacity = (0.85 * Math.sin(Math.PI * clamp(r / RENEW_MS, 0, 1))).toFixed(3);
           } else {
             const h = s.size.h;
-            const depth = BOX_DEPTH / 2;
             if (!burn.lifted) {
               burn.lifted = true;
               // Picked up off the table, and the air of the cover going by.
@@ -2670,38 +2753,43 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
                   [{ type: "bandpass", freq: 500, to: 1400, q: 0.5 }],
                 );
               }
-            }
-            // The box's middle is half its depth below the face, lifted toward you.
-            const centre = `perspective(${TURN_PERSPECTIVE}px) translateZ(${(lift - depth).toFixed(2)}px) rotateZ(${roll.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) rotateX(${tilt.toFixed(2)}deg)`;
-            // Set on each layer itself: set once on the button, as a custom property every
-            // node inside it inherits, it would restyle the whole box each frame.
-            const flip = `${centre} translateZ(${depth}px)`;
-            burn.layers ??= flipLayers(button);
-            for (const el of burn.layers) el.style.transform = flip;
-            // Its edges, top and bottom: whichever turns toward you shows.
-            const [edgeTop, edgeBottom] = edgeRefs.current;
-            if (edgeTop) edgeTop.style.transform = `${centre} translateY(${(-h / 2).toFixed(1)}px) rotateX(90deg)`;
-            if (edgeBottom) edgeBottom.style.transform = `${centre} translateY(${(h / 2).toFixed(1)}px) rotateX(-90deg)`;
-            // Lit from above: a face takes the light as it tips back toward it, then goes
-            // dark as it turns away; an edge is lit as it faces up.
-            const rest = Math.cos(LIGHT_UP);
-            const face = Math.cos(rad - LIGHT_UP) / rest;
-            if (shade) shade.style.opacity = clamp(0.75 * (1 - face), 0, 0.85).toFixed(3);
-            if (sheenRef.current) sheenRef.current.style.opacity = clamp((face - 1) * 3.2, 0, 0.5).toFixed(3);
-            const lit = [Math.sin(LIGHT_UP - rad), Math.sin(rad - LIGHT_UP)];
-            edgeRefs.current.forEach((edge, i) => {
-              if (!edge) return;
-              if (!burn.turned) edge.dataset.cover = String(s.side);
-              edge.style.setProperty("--shade", clamp(0.42 - 0.6 * lit[i], 0, 0.6).toFixed(3));
-            });
-            // Its shadow stays on the table, and spreads and fades as the box comes up off
-            // it; it's as deep as the box is, seen from above.
-            const shadow = tableShadowRef.current;
-            if (shadow) {
-              const k = Math.max(0, lift) / TURN_LIFT;
-              const deep = Math.abs(Math.cos(rad)) + (BOX_DEPTH / h) * Math.abs(Math.sin(rad));
-              shadow.style.transform = `translateY(${(k * 5).toFixed(2)}px) rotate(${roll.toFixed(2)}deg) scale(${(1 + k * 0.03).toFixed(4)}, ${deep.toFixed(4)})`;
-              shadow.style.opacity = (1 - k * 0.55).toFixed(3);
+              // The turn itself runs as animations, set going once, from where it should be
+              // by now: see turnKeyframes.
+              const k = turnKeyframes(h);
+              const timing: KeyframeAnimationOptions = { duration: RENEW_MS, fill: "both" };
+              const anims: Animation[] = [];
+              const play = (el: Element | null | undefined, frames: Keyframe[], options = timing) => {
+                if (el) anims.push(el.animate(frames, options));
+              };
+              for (const el of flipLayers(button)) play(el, k.face);
+              const [edgeTop, edgeBottom] = edgeRefs.current;
+              play(edgeTop, k.edges[0]);
+              play(edgeBottom, k.edges[1]);
+              edgeRefs.current.forEach((edge, i) => {
+                if (!edge) return;
+                edge.dataset.cover = String(s.side);
+                play(edge.querySelector("[data-shade]"), k.edgeShade[i]);
+              });
+              play(shade, k.shade);
+              play(sheenRef.current, k.sheen);
+              play(tableShadowRef.current, k.shadow);
+              // The burnt side goes as it goes edge-on, at the same moment as the turn's own
+              // step, not a frame or two late with the script.
+              const edgeOn = TURN_EDGE_ON / RENEW_MS;
+              play(layer, [
+                { offset: 0, opacity: 1 },
+                { offset: edgeOn, opacity: 1 },
+                { offset: edgeOn, opacity: 0 },
+                { offset: 1, opacity: 0 },
+              ]);
+              // Set down: a small bump into the table.
+              play(button, [{ translate: "0 0" }, { translate: "0 0.8px", offset: 0.25 }, { translate: "0 0" }], {
+                duration: 220,
+                delay: TURN_MS,
+                easing: "cubic-bezier(0.25, 0.8, 0.3, 1)",
+              });
+              for (const a of anims) a.currentTime = r;
+              burn.anims = anims;
             }
             // As the burnt side tips away, the loose ash shakes off its edge.
             if (!burn.turned && tilt > 12) {
@@ -2735,16 +2823,12 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
               for (const x of [w * 0.12, w * 0.5, w * 0.88]) {
                 puff(x, h + 1, 1, 0.42, (x - w / 2) * 0.12, 14, "150, 140, 132");
               }
-              button.animate(
-                [{ translate: "0 0" }, { translate: "0 0.8px", offset: 0.25 }, { translate: "0 0" }],
-                { duration: 220, easing: "cubic-bezier(0.25, 0.8, 0.3, 1)" },
-              );
             }
           }
         }
         if (age > COOLDOWN + 30) {
           s.stripBurn = null;
-          if (button) for (const el of [...flipLayers(button), ...edgeRefs.current]) el?.style.removeProperty("transform");
+          for (const a of burn.anims ?? []) a.cancel();
           if (shade) shade.style.opacity = "0";
           if (sheenRef.current) sheenRef.current.style.opacity = "0";
           const shadow = tableShadowRef.current;
@@ -2756,7 +2840,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             layer.style.opacity = "0";
             layer.style.clipPath = "";
           }
-          coalsRef.current?.setAttribute("opacity", "0");
+          attr(coalsRef.current, "opacity", "0");
         }
       }
       for (const p of s.blaze) {
@@ -2790,7 +2874,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         f.heat *= Math.exp(-dt / 0.7);
         // The coal brightens in the rush of air, flickering, as it cools.
         f.fanned = (f.heat / f.heat0) * (1.4 + Math.hypot(f.vx, f.vy) / 420) * (0.85 + 0.15 * Math.sin(f.age * 40 + f.spin));
-        for (const { node, base } of f.embers) node.setAttribute("opacity", clamp(base * f.fanned, 0, 1).toFixed(3));
+        for (const { node, base } of f.embers) attr(node, "opacity", clamp(base * f.fanned, 0, 1).toFixed(3));
         // Smoke only where the canvas reaches, so a puff is never cut off at its edge.
         f.inReach = f.tipY < s.size.h + PAD - 14 && f.tipX > -PAD + 14 && f.tipX < s.size.w + PAD - 14;
         if (f.heat > 0.06 && f.tip > 0 && f.inReach) {
@@ -2848,8 +2932,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       // Firelight on the wood just below the flame.
       const warm = warmRef.current;
       if (warm) {
-        warm.setAttribute("x", (1 + charLength).toFixed(2));
-        warm.setAttribute("opacity", clamp(fs * breath * 0.75, 0, 1).toFixed(3));
+        attr(warm, "x", (1 + charLength).toFixed(2));
+        attr(warm, "opacity", clamp(fs * breath * 0.75, 0, 1).toFixed(3));
       }
 
       // Sparks, smoke and the strike flash.
@@ -3261,7 +3345,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             <span className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_255_255/0.7),inset_0_-1px_1.5px_rgb(90_60_38/0.35),inset_0_0_0_0.5px_rgb(90_60_38/0.4)] dark:shadow-[inset_0_1px_0_rgb(255_240_215/0.28),inset_0_-1px_1.5px_rgb(0_0_0/0.55),inset_0_0_0_0.5px_rgb(0_0_0/0.6)]" />
             <span className="absolute inset-x-0 top-0 h-1/2 bg-[linear-gradient(to_bottom,rgb(255_245_225/0.12),transparent)]" />
             {/* In shade or in the light, by which way it faces. */}
-            <span className="absolute inset-0 bg-[#2b1c12] dark:bg-black" style={{ opacity: "var(--shade, 0.6)" }} />
+            <span data-shade className="absolute inset-0 bg-[#2b1c12] opacity-60 dark:bg-black" />
           </span>
         ))}
         {/* The sleeve's print: paper grain, a fine rule just inside the edge with a dot at
