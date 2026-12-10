@@ -16,6 +16,8 @@ export interface SafetyMatchProps
   onStrike?: () => void;
   /** Fired when a lit match burns down, or is dropped, before it was used. */
   onBurnOut?: () => void;
+  /** Play its sounds: the scrape, the flare, the flame, the strip burning. On by default. */
+  sound?: boolean;
 }
 
 /** Length of the matchstick, head to fingers, in px. */
@@ -645,6 +647,276 @@ function wear(canvas: HTMLCanvasElement) {
   }
 }
 
+/*
+ * Sound. All of it is made as it plays, from noise on the Web Audio API, so there are no
+ * files to fetch. It's modelled on recordings of real matches (CC0, from Freesound): what
+ * makes them sound real is texture, not tone. A strike is a scrape of tiny broadband
+ * grains as the head sticks and slips on the grit, then a sharp catch with a few smaller
+ * pops after it, then the sulphur flaring in a flat, sputtering hiss that swells and
+ * sinks inside a second, leaving a flame that's barely there: a low flutter, a breath of
+ * air, a dark pop now and then. Fire pops in little runs, not one at a time. Nothing
+ * plays the same way twice.
+ */
+/** White noise for grit and air; pink, with as much in each octave, for fire. */
+type Sound = { ctx: AudioContext; out: GainNode; noise: AudioBuffer; pink: AudioBuffer };
+/** One for the page, shared by every button on it. */
+let shared: Sound | null = null;
+
+/**
+ * Wake the sound. Only ever called from a gesture, which is when a browser lets it
+ * start; everything else plays only once it's awake.
+ */
+const wakeSound = (): Sound | null => {
+  if (typeof window === "undefined") return null;
+  if (!shared) {
+    const Context = window.AudioContext ?? (window as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Context) return null;
+    const ctx = new Context();
+    const noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const pink = ctx.createBuffer(1, noise.length, ctx.sampleRate);
+    const pinkData = pink.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    let most = 0;
+    for (let i = 0; i < data.length; i++) {
+      b0 = 0.99765 * b0 + data[i] * 0.099046;
+      b1 = 0.963 * b1 + data[i] * 0.2965164;
+      b2 = 0.57 * b2 + data[i] * 1.0526913;
+      pinkData[i] = b0 + b1 + b2 + data[i] * 0.1848;
+      most = Math.max(most, Math.abs(pinkData[i]));
+    }
+    for (let i = 0; i < pinkData.length; i++) pinkData[i] /= most;
+    // Rounded off on the way out, so a pile-up of sounds never clips.
+    const limit = ctx.createDynamicsCompressor();
+    limit.threshold.value = -12;
+    limit.knee.value = 10;
+    limit.ratio.value = 6;
+    limit.attack.value = 0.002;
+    limit.release.value = 0.2;
+    const out = ctx.createGain();
+    out.gain.value = 0.6;
+    out.connect(limit).connect(ctx.destination);
+    shared = { ctx, out, noise, pink };
+  }
+  if (shared.ctx.state === "suspended") shared.ctx.resume().catch(() => {});
+  return shared;
+};
+
+const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+/** Spread evenly in ratio, the way we hear pitch and loudness. */
+const ratio = (lo: number, hi: number) => lo * (hi / lo) ** Math.random();
+
+type Filter = { type: BiquadFilterType; freq: number; to?: number; q?: number; pink?: boolean };
+
+/** A noise source through a chain of filters, sweeping any that have somewhere `to` go: pink if the first says so. */
+const noiseThrough = (a: Sound, at: number, dur: number, filters: Filter[]) => {
+  const src = a.ctx.createBufferSource();
+  src.buffer = filters[0]?.pink ? a.pink : a.noise;
+  src.loop = true;
+  let node: AudioNode = src;
+  for (const f of filters) {
+    const filter = a.ctx.createBiquadFilter();
+    filter.type = f.type;
+    filter.Q.value = f.q ?? 0.7;
+    filter.frequency.setValueAtTime(f.freq, at);
+    if (f.to) filter.frequency.exponentialRampToValueAtTime(f.to, at + dur);
+    node = node.connect(filter);
+  }
+  src.start(at, Math.random() * 1.9);
+  src.stop(at + dur + 0.05);
+  return node;
+};
+
+/** A grain: a few ms of noise, struck and dying away. The stuff scrapes and pops are made of. */
+const grain = (a: Sound, at: number, dur: number, peak: number, filters: Filter[]) => {
+  const gain = a.ctx.createGain();
+  gain.gain.setValueAtTime(0, at);
+  gain.gain.linearRampToValueAtTime(peak, at + 0.0004);
+  gain.gain.setTargetAtTime(0, at + 0.0004, dur / 4);
+  noiseThrough(a, at, dur, filters).connect(gain).connect(a.out);
+};
+
+/** Noise shaped by a run of [time, level] points: flares, whooshes, a breath. */
+const swell = (a: Sound, at: number, points: [number, number][], filters: Filter[]) => {
+  const dur = points[points.length - 1][0];
+  const gain = a.ctx.createGain();
+  gain.gain.setValueAtTime(0, at);
+  for (const [t, level] of points) gain.gain.linearRampToValueAtTime(level, at + t);
+  noiseThrough(a, at, dur, filters).connect(gain).connect(a.out);
+};
+
+/**
+ * Fire pops in little runs: a crack and a couple of smaller ones milliseconds after it,
+ * each a short ring of noise, mostly low-mid. `dark` lowers them.
+ */
+const pops = (a: Sound, at: number, peak: number, dark = 1) => {
+  const centre = ratio(400, 4500) / dark;
+  let t = at;
+  let level = peak;
+  for (let i = 0, n = 1 + Math.floor(Math.random() ** 2 * 4); i < n; i++) {
+    const freq = centre * rand(0.8, 1.25);
+    const q = rand(1.2, 3);
+    // A narrow band of noise carries little of it: made up, so a pop is as loud as it's meant to be.
+    const fill = Math.sqrt((q * 11025) / freq);
+    grain(a, t, ratio(0.0015, 0.006), level * fill, [{ type: "bandpass", freq, q }]);
+    t += rand(0.002, 0.007);
+    level *= rand(0.3, 0.7);
+  }
+};
+
+/** Card meeting something: a clatter of tiny impacts, as the corners land one by one. */
+const clatter = (a: Sound, at: number, peak: number) => {
+  let t = at;
+  let level = peak;
+  for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) {
+    grain(a, t, ratio(0.003, 0.007), level, [{ type: "bandpass", freq: ratio(1600, 3800), q: rand(0.7, 1.2) }]);
+    t += rand(0.0015, 0.005);
+    level *= rand(0.35, 0.8);
+  }
+  // And the dull thud of the box itself.
+  grain(a, at, 0.02, peak * 0.45, [{ type: "lowpass", freq: rand(350, 550) }]);
+};
+
+/**
+ * The head drawn across the grit: it sticks and slips, a grain at each tooth of the
+ * grit, so the scrape comes as a rasp of tiny bursts, more of them and harder the faster
+ * it goes. `dist` is how far it went since the last, in px.
+ */
+const scrapeSound = (a: Sound, at: number, speed: number, dist: number) => {
+  const k = clamp(speed / 1.2, 0, 1) ** 0.7;
+  for (let i = 0, n = clamp(Math.round(dist / 2.5), 1, 9); i < n; i++) {
+    grain(a, at + Math.random() * 0.016, ratio(0.002, 0.009), ratio(0.25, 1) * (0.03 + 0.17 * k), [
+      { type: "highpass", freq: ratio(700, 2000) },
+    ]);
+  }
+};
+
+/**
+ * It catches: a sharp pop and the smaller ones after, then the sulphur goes up in a flat
+ * hiss that comes in at once, swells, sputters, and sinks into the flame within a second.
+ */
+const igniteSound = (a: Sound, at: number) => {
+  grain(a, at, 0.005, 0.9, [{ type: "highpass", freq: 600 }]);
+  for (let i = 0, n = 2 + Math.floor(Math.random() * 2); i < n; i++) {
+    grain(a, at + rand(0.004, 0.026), ratio(0.002, 0.005), 0.9 * ratio(0.15, 0.6), [{ type: "highpass", freq: ratio(800, 2500) }]);
+  }
+  const hold = rand(0.5, 1.05);
+  const flare: [number, number][] = [[0.015, 0.09]];
+  for (let t = 0.12; t < hold; t += rand(0.05, 0.16)) flare.push([t, 0.12 * Math.min(1, 0.6 + t * 1.5) * ratio(0.65, 1.35)]);
+  flare.push([hold + 0.3, 0.02], [hold + 0.6, 0]);
+  swell(a, at, flare, [
+    { type: "highpass", freq: 300, pink: true },
+    { type: "lowpass", freq: 9000 },
+  ]);
+  // And the head spitting as it goes.
+  for (let i = 0; i < 3; i++) pops(a, at + rand(0.08, hold), ratio(0.08, 0.25));
+};
+
+/** The flame torn off by the air: a breath of a whoosh, a small snap as it lets go, and gone. */
+const gutterSound = (a: Sound, at: number, level = 1) => {
+  const snap = rand(0.035, 0.06);
+  swell(
+    a,
+    at,
+    [
+      [0.004, 0.08 * level],
+      [snap, 0.06 * level],
+      [snap + 0.02, 0.03 * level],
+      [snap + 0.18, 0],
+    ],
+    [{ type: "bandpass", freq: ratio(1400, 2200), q: 0.6 }],
+  );
+  grain(a, at + snap, 0.006, 0.12 * level, [{ type: "bandpass", freq: ratio(900, 1600), q: 1 }]);
+};
+
+/**
+ * The strip catches: a whoomp, the fire opening up through it as a low hiss that brightens
+ * for a moment and settles, with a run of pops off the top.
+ */
+const whoompSound = (a: Sound, at: number) => {
+  swell(
+    a,
+    at,
+    [
+      [0.06, 0.32],
+      [0.25, 0.16],
+      [0.6, 0.06],
+      [1, 0],
+    ],
+    [{ type: "lowpass", freq: 250, to: 900, q: 0.9, pink: true }],
+  );
+  swell(
+    a,
+    at,
+    [
+      [0.03, 0.05],
+      [0.3, 0.04],
+      [0.8, 0],
+    ],
+    [{ type: "highpass", freq: 1200 }],
+  );
+  for (let i = 0; i < 3; i++) pops(a, at + rand(0.02, 0.3), ratio(0.12, 0.35));
+};
+
+/** A held sound: noise under a filter, fluttering if it's fire, its level set as it goes. */
+type Bed = { level: GainNode; filter: BiquadFilterNode; sources: AudioBufferSourceNode[] };
+
+const holdBed = (a: Sound, filters: Filter[], flutter = 0): Bed => {
+  const src = a.ctx.createBufferSource();
+  src.buffer = filters[0]?.pink ? a.pink : a.noise;
+  src.loop = true;
+  const sources = [src];
+  let node: AudioNode = src;
+  const chain = filters.map((f) => {
+    const filter = a.ctx.createBiquadFilter();
+    filter.type = f.type;
+    filter.frequency.value = f.freq;
+    filter.Q.value = f.q ?? 0.7;
+    node = node.connect(filter);
+    return filter;
+  });
+  if (flutter) {
+    // Fire doesn't hold still: the same noise, played a thousand times slower, wavers
+    // its level a few times a second.
+    const waver = a.ctx.createGain();
+    const slow = a.ctx.createBufferSource();
+    slow.buffer = a.noise;
+    slow.loop = true;
+    slow.playbackRate.value = 0.0005;
+    const depth = a.ctx.createGain();
+    depth.gain.value = flutter;
+    slow.connect(depth).connect(waver.gain);
+    slow.start(0, Math.random() * 1.9);
+    sources.push(slow);
+    node = node.connect(waver);
+  }
+  const level = a.ctx.createGain();
+  level.gain.value = 0;
+  node.connect(level).connect(a.out);
+  src.start(0, Math.random() * 1.9);
+  return { level, filter: chain[0], sources };
+};
+
+/** Glide a held sound to `level` (and its first filter to `freq`), over about `ease` s. */
+const setBed = (bed: Bed, at: number, level: number, ease = 0.03, freq?: number) => {
+  bed.level.gain.cancelScheduledValues(at);
+  bed.level.gain.setTargetAtTime(level, at, ease);
+  if (freq !== undefined) {
+    bed.filter.frequency.cancelScheduledValues(at);
+    bed.filter.frequency.setTargetAtTime(freq, at, ease);
+  }
+};
+
+/** Let a held sound die away, and stop it once it's gone. */
+const endBed = (bed: Bed, at: number, ease = 0.06) => {
+  bed.level.gain.cancelScheduledValues(at);
+  bed.level.gain.setTargetAtTime(0, at, ease);
+  for (const src of bed.sources) src.stop(at + ease * 8);
+};
+
 export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>(
   (
     {
@@ -652,6 +924,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       burnTime = 8000,
       onStrike,
       onBurnOut,
+      sound = true,
       onClick,
       onPointerDown,
       onPointerMove,
@@ -797,7 +1070,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       bare: false,
       flash: 0,
       /** The strip burning: where it caught (in the strip's own px), when, and how far the fire must go. */
-      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; turned?: boolean; shook?: number; landed?: boolean; layers?: HTMLElement[] },
+      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; turned?: boolean; shook?: number; landed?: boolean; lifted?: boolean; flurry?: number; flurryTo?: number; layers?: HTMLElement[] },
       /** Flames licking up off the burning edge. */
       blaze: [] as Lick[],
       fallen: [] as Fallen[],
@@ -888,8 +1161,35 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       };
     }, []);
 
-    /** The head drags across the grit and leaves pale scratches behind it. */
+    /** The held sounds: the flame's body and the air over it, and the strip on fire. */
+    const bedsRef = React.useRef<{ flame?: Bed; air?: Bed; strip?: Bed }>({});
+    React.useEffect(() => {
+      const beds = bedsRef.current;
+      return () => {
+        for (const bed of [beds.flame, beds.air, beds.strip]) bed?.sources.forEach((src) => src.stop());
+      };
+    }, []);
+    /** The sound, if it's on and awake. Nothing here wakes it but a gesture. */
+    const ear = () => (sound && shared?.ctx.state === "running" ? shared : null);
+    /** Stop a held sound: let it die away if the sound's on, or cut it if not. */
+    const quiet = (name: "flame" | "air" | "strip", ease = 0.06) => {
+      const bed = bedsRef.current[name];
+      if (!bed) return;
+      bedsRef.current[name] = undefined;
+      const a = ear();
+      if (a) endBed(bed, a.ctx.currentTime, ease);
+      else bed.sources.forEach((src) => src.stop());
+    };
+    /** The flame goes out: its sound dies away over about `ease` s. */
+    const flameOut = (ease: number) => {
+      quiet("flame", ease);
+      quiet("air", ease);
+    };
+
+    /** The head dragging across the grit and leaving pale scratches behind it. */
     const scratch = (x0: number, y0: number, x1: number, y1: number, speed: number) => {
+      const a = ear();
+      if (a) scrapeSound(a, a.ctx.currentTime, speed, Math.hypot(x1 - x0, y1 - y0));
       const canvas = streakRef.current;
       const ctx = canvas?.getContext("2d");
       if (!canvas || !ctx) return;
@@ -1116,6 +1416,9 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
     /** Swung too hard: the air tears the flame off and it's gone in a trail of smoke. */
     const blowOut = () => {
       const s = sim.current;
+      const a = ear();
+      if (a) gutterSound(a, a.ctx.currentTime);
+      flameOut(0.03);
       s.lit = false;
       s.spent = true;
       s.strain = 0;
@@ -1133,6 +1436,14 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
     const ignite = (now: number) => {
       const s = sim.current;
       if (s.lit || stateRef.current === "fired") return;
+      const a = ear();
+      if (a) {
+        igniteSound(a, a.ctx.currentTime);
+        // The flame that's left: a low flutter, and the air drawn up past it.
+        const beds = bedsRef.current;
+        beds.flame ??= holdBed(a, [{ type: "lowpass", freq: 380, pink: true }, { type: "lowpass", freq: 700 }], 0.6);
+        beds.air ??= holdBed(a, [{ type: "highpass", freq: 2200 }], 0.4);
+      }
       s.lit = true;
       s.litAt = now;
       s.burn = 0;
@@ -1177,6 +1488,13 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
     const burnOut = () => {
       const s = sim.current;
       const point = burnPoint();
+      const a = ear();
+      // Down to the fingers: it gutters, a last pop or two, and it's out.
+      if (a) {
+        gutterSound(a, a.ctx.currentTime, 0.4);
+        pops(a, a.ctx.currentTime + rand(0.02, 0.15), 0.12, 1.3);
+      }
+      flameOut(0.15);
       s.lit = false;
       s.spent = true;
       puff(point.x, point.y, 4, 0.9);
@@ -1192,7 +1510,23 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
     const shakeOut = (then: () => void) => {
       const s = sim.current;
       s.shakeAt = performance.now();
+      const a = ear();
+      // The wrist flicks, and the air takes the flame.
+      if (a && !reduceMotion) {
+        swell(
+          a,
+          a.ctx.currentTime,
+          [
+            [0.12, 0.035],
+            [0.28, 0],
+          ],
+          [{ type: "bandpass", freq: 700, to: 1500, q: 0.5 }],
+        );
+      }
       later(() => {
+        const a = ear();
+        if (a && sim.current.lit) gutterSound(a, a.ctx.currentTime, 0.6);
+        flameOut(0.03);
         const point = burnPoint();
         sim.current.lit = false;
         sim.current.spent = true;
@@ -1213,6 +1547,22 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const point = burnPoint();
       onClick?.(event);
       go("fired");
+      const a = ear();
+      if (a) {
+        // Pressed down on the box, and the flame sizzles on the paper as it browns.
+        const at = a.ctx.currentTime;
+        clatter(a, at, 0.1);
+        swell(
+          a,
+          at + 0.02,
+          [
+            [CATCH_MS / 1000, 0.03],
+            [CATCH_MS / 1000 + 0.05, 0],
+          ],
+          [{ type: "highpass", freq: 2500 }],
+        );
+        for (let i = 0; i < 3; i++) pops(a, at + rand(0.05, CATCH_MS / 1000), ratio(0.03, 0.09), 0.6);
+      }
       // The flame touches the strip and it gives under the press. The heat browns a spot
       // and draws pale fumes off it, then it catches with a soft whoomp, and fire runs out
       // through the strip, the print and all. The char behind burns through in patches,
@@ -1282,6 +1632,12 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       // grit, and the firelight spilling out round the box while it burns.
       later(() => {
         if (s.stripBurn !== thisBurn) return;
+        const a = ear();
+        if (a) {
+          // Whoomp: the strip takes, and starts to crackle.
+          whoompSound(a, a.ctx.currentTime);
+          bedsRef.current.strip ??= holdBed(a, [{ type: "lowpass", freq: 900, pink: true }], 0.7);
+        }
         s.flash = 0.75;
         burst(point.x, point.y, 10, 0.75);
         spark(point.x, point.y, 10, 1.1);
@@ -1414,6 +1770,9 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
      */
     const teach = () => {
       const s = sim.current;
+      const a = ear();
+      // Pressed with nothing lit: a dull tap on the card.
+      if (a) clatter(a, a.ctx.currentTime, 0.05);
       const striker = strikerRef.current;
       const w = striker?.offsetWidth ?? 0;
       const h = striker?.offsetHeight ?? 0;
@@ -1606,6 +1965,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       s.frameDt = dt;
       const button = buttonRef.current;
       if (!button) return;
+      const audio = ear();
 
       // Keyboard strike: sweep the head across the striker.
       if (s.auto && now >= s.auto.t0) {
@@ -1819,6 +2179,19 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       if (s.flameSize < 0.005) s.flameSize = 0;
       const fs = s.flameSize;
       if (s.lit && s.strain > 1) blowOut();
+      // The flame flutters, barely there; swung through the air it tears and roars, and
+      // the wood pops now and then.
+      const flameBed = bedsRef.current.flame;
+      const airBed = bedsRef.current.air;
+      if (flameBed && audio) {
+        if (s.lit) {
+          const t = audio.ctx.currentTime;
+          const gust = Math.min(1, wind / GALE);
+          setBed(flameBed, t, fs * (0.035 + 0.2 * gust), 0.05, 380 + 1200 * gust);
+          if (airBed) setBed(airBed, t, fs * (0.002 + 0.04 * gust), 0.05);
+          if (Math.random() < dt * 3) pops(audio, t, ratio(0.03, 0.12), 1.3);
+        } else flameOut(0.08);
+      }
 
       // The spine: each point hangs above the one below it, pulled up by heat and
       // held back by the air. A few sub-steps keep it steady at any frame rate.
@@ -2142,6 +2515,22 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           (smooth(CATCH_MS + 300, CATCH_MS + SPREAD_MS, age) * (1 - smooth(HOLE_AT + HOLE_MS * 0.4, HOLE_AT + HOLE_MS * 0.9, age)) * flick).toFixed(3),
         );
 
+        // It roars as it runs out across the strip and crackles, then the embers tick.
+        const stripBed = bedsRef.current.strip;
+        if (stripBed && audio) {
+          const t = audio.ctx.currentTime;
+          const blaze = (fire > 0 ? smooth(0, 160, fire) : 0) * (1 - smooth(CATCH_MS + SPREAD_MS - 250, CATCH_MS + SPREAD_MS + 350, age));
+          const glow = smooth(CATCH_MS + 300, CATCH_MS + SPREAD_MS, age) * (1 - smooth(HOLE_AT + HOLE_MS * 0.4, HOLE_AT + HOLE_MS * 0.9, age));
+          setBed(stripBed, t, 0.07 * blaze + 0.01 * glow, 0.06, 450 + 1400 * blaze);
+          // Burning, it pops in runs, and the runs come in flurries with lulls between;
+          // dying down, the embers tick.
+          if (Math.random() < dt * 4) burn.flurryTo = ratio(0.25, 2.5);
+          burn.flurry = (burn.flurry ?? 1) + ((burn.flurryTo ?? 1) - (burn.flurry ?? 1)) * Math.min(1, dt * 10);
+          if (Math.random() < dt * 30 * blaze * burn.flurry) pops(audio, t, ratio(0.06, 0.35) * blaze);
+          if (Math.random() < dt * 6 * glow) pops(audio, t, ratio(0.02, 0.07) * glow, 0.7);
+          if (age > HOLE_AT + HOLE_MS) quiet("strip", 0.1);
+        }
+
         if (!reduceMotion && age < RENEW_AT) {
           const around = (d: number) => {
             const theta = Math.random() * Math.PI * 2;
@@ -2252,6 +2641,26 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           } else {
             const h = s.size.h;
             const depth = BOX_DEPTH / 2;
+            if (!burn.lifted) {
+              burn.lifted = true;
+              // Picked up off the table, and the air of the cover going by.
+              if (audio) {
+                const at = audio.ctx.currentTime;
+                // Fingertips on the card.
+                for (let i = 0; i < 4; i++) {
+                  grain(audio, at + rand(0, 0.12), ratio(0.004, 0.012), ratio(0.008, 0.025), [{ type: "bandpass", freq: ratio(2500, 4500), q: 0.8 }]);
+                }
+                swell(
+                  audio,
+                  at + 0.12,
+                  [
+                    [0.18, 0.03],
+                    [0.38, 0],
+                  ],
+                  [{ type: "bandpass", freq: 500, to: 1400, q: 0.5 }],
+                );
+              }
+            }
             // The box's middle is half its depth below the face, lifted toward you.
             const centre = `perspective(${TURN_PERSPECTIVE}px) translateZ(${(lift - depth).toFixed(2)}px) rotateZ(${roll.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) rotateX(${tilt.toFixed(2)}deg)`;
             // Set on each layer itself: set once on the button, as a custom property every
@@ -2306,6 +2715,12 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             // Set down, it puffs a little dust out from under it.
             if (!burn.landed && r >= TURN_MS) {
               burn.landed = true;
+              if (audio) {
+                // Set down on the table: a knock of card on wood, and a smaller one as it rocks.
+                const at = audio.ctx.currentTime;
+                clatter(audio, at, 0.35);
+                clatter(audio, at + TURN_ROCK_MS / 2000, 0.08);
+              }
               const w = s.size.w;
               for (const x of [w * 0.12, w * 0.5, w * 0.88]) {
                 puff(x, h + 1, 1, 0.42, (x - w / 2) * 0.12, 14, "150, 140, 132");
@@ -2651,6 +3066,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       onPointerDown?.(event);
       if (disabled) return;
       if (event.pointerType === "mouse" && event.button !== 0) return;
+      if (sound) wakeSound();
       const s = sim.current;
       event.currentTarget.setPointerCapture?.(event.pointerId);
       const p = local(event);
@@ -2724,6 +3140,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
 
     const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
       onKeyDown?.(event);
+      if (sound && (event.key === "Enter" || event.key === " ")) wakeSound();
       if (event.key === "Escape" && sim.current.lit) {
         event.preventDefault();
         putOut();
