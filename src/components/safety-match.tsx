@@ -77,6 +77,230 @@ const SCRATCH_MASK = `url("data:image/svg+xml,${encodeURIComponent(
 const PAPER = `url("data:image/svg+xml,${encodeURIComponent(
   '<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><filter id="p" x="0" y="0"><feTurbulence type="fractalNoise" baseFrequency="0.9 0.25" numOctaves="3" seed="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 0.96  0 0 0 0 0.9  0 0 0 0.9 -0.36"/></filter><rect width="160" height="160" filter="url(#p)"/></svg>',
 )}")`;
+/**
+ * The box's covers carry a paper label, printed the way Indian matchbox labels were:
+ * two inks, cream and a brown-black, letterpressed on stock the brown of the strip, and pasted onto the
+ * card a little short of the folds. The same label both sides, set the same way: a lamp
+ * either side of the name on the front, a lotus either side of the small print on the
+ * back. The press leaves its mark: the ink stands up off the paper, and the trellis and
+ * the panels are pressed into it.
+ */
+/** The strip's own colours: the label is printed in the phosphorus brown and the button's cream. */
+const LABEL = { stock: "#5e3424", field: "#3f2117", cream: "#ecdcbf", ink: "#1f0e08", marigold: "#e3a23b" };
+const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+/**
+ * The ground behind the name: a block-printed trellis pressed into the paper, so each
+ * line catches a little light along its lower lip and holds shadow along its upper,
+ * a raised spot of ink at each crossing.
+ */
+const TRELLIS = svgUrl(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8" viewBox="0 0 8 8"><g fill="none" stroke-width=".55"><path d="M0 4.5L4 .5 8 4.5 4 8.5z" stroke="rgb(255,215,190)" stroke-opacity=".14"/><path d="M0 4L4 0 8 4 4 8z" stroke="#2e160d" stroke-opacity=".75"/></g><g><circle cx="4" cy="4.35" r=".75" fill="#1f0e08" fill-opacity=".55"/><circle cx="4" cy="4" r=".7" fill="#7a4632"/><circle cx="3.8" cy="3.8" r=".28" fill="#a8705a"/></g></svg>`,
+);
+/** Fine fibre in the paper, under the grain: it gives the ink something to sit in. */
+const FIBRE = svgUrl(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="90" height="90"><filter id="f" x="0" y="0"><feTurbulence type="fractalNoise" baseFrequency="1.4 0.55" numOctaves="2" seed="7" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 0.16  0 0 0 0 0.04  0 0 0 0 0.02  0 0 0 1.1 -0.45"/></filter><rect width="90" height="90" filter="url(#f)"/></svg>`,
+);
+/**
+ * The lettering: one face, one size and one weight both sides, in sentence case, outlined
+ * from Geist (SIL Open Font License 1.1) with its own kerning, so it's set the same
+ * everywhere. Font units, 1000 to the em, baseline at 0.
+ */
+const LETTERING = {
+  front: { width: 7210, d: "M336 16Q254 16 193 -15Q132 -46 96 -100Q61 -155 55 -227L145 -233Q156 -154 204 -111Q253 -68 338 -68Q412 -68 454 -96Q495 -125 495 -180Q495 -213 480 -238Q464 -264 420 -286Q377 -307 292 -328Q210 -349 162 -374Q113 -399 92 -435Q70 -471 70 -524Q70 -584 98 -630Q127 -675 180 -700Q233 -726 306 -726Q384 -726 440 -696Q496 -667 529 -616Q562 -565 570 -500L480 -494Q471 -559 428 -600Q384 -642 304 -642Q238 -642 199 -610Q160 -579 160 -528Q160 -495 176 -474Q191 -452 231 -436Q271 -419 346 -400Q435 -378 488 -348Q540 -317 562 -277Q585 -237 585 -186Q585 -124 553 -78Q521 -33 465 -8Q409 16 336 16ZM877 12Q795 12 746 -26Q698 -64 698 -132Q698 -200 738 -239Q778 -278 865 -294L1053 -329Q1053 -462 927 -462Q872 -462 840 -438Q808 -413 796 -367L707 -374Q722 -449 780 -496Q837 -542 927 -542Q1029 -542 1083 -484Q1137 -427 1137 -326L1137 -107Q1137 -74 1165 -74L1186 -74L1186 0Q1174 2 1154 2Q1108 2 1084 -16Q1061 -35 1055 -77L1054 -82Q1034 -41 985 -14Q936 12 877 12ZM885 -62Q965 -62 1009 -107Q1053 -152 1053 -218L1053 -256L881 -224Q827 -214 806 -194Q786 -173 786 -140Q786 -103 812 -82Q839 -62 885 -62ZM1327 0L1327 -456L1255 -456L1255 -530L1327 -530L1327 -578Q1327 -637 1361 -674Q1395 -710 1467 -710L1551 -710L1551 -636L1473 -636Q1442 -636 1426 -619Q1411 -602 1411 -572L1411 -530L1544 -530L1544 -456L1411 -456L1411 0L1327 0ZM1837 12Q1762 12 1708 -22Q1653 -56 1624 -118Q1594 -181 1594 -265Q1594 -349 1624 -411Q1653 -473 1706 -508Q1760 -542 1833 -542Q1902 -542 1955 -510Q2008 -477 2038 -415Q2067 -353 2067 -264L2067 -239L1682 -239Q1687 -154 1728 -111Q1768 -68 1837 -68Q1889 -68 1922 -92Q1956 -117 1969 -157L2059 -150Q2038 -79 1980 -34Q1921 12 1837 12ZM1682 -313L1975 -313Q1969 -390 1930 -426Q1892 -462 1833 -462Q1772 -462 1732 -424Q1693 -387 1682 -313ZM2359 0Q2287 0 2252 -33Q2218 -66 2218 -136L2218 -456L2140 -456L2140 -530L2218 -530L2218 -654L2302 -654L2302 -530L2443 -530L2443 -456L2302 -456L2302 -138Q2302 -102 2318 -88Q2334 -74 2367 -74L2443 -74L2443 0L2359 0ZM2574 150L2574 76L2635 76Q2663 76 2676 68Q2690 59 2697 40L2716 -10L2687 -10L2493 -530L2585 -530L2743 -88L2894 -530L2986 -530L2771 67Q2756 110 2726 130Q2696 150 2643 150L2574 150ZM3346 0L3346 -530L3423 -530L3425 -437Q3445 -486 3484 -514Q3523 -542 3574 -542Q3634 -542 3675 -513Q3716 -484 3733 -431Q3750 -484 3790 -513Q3830 -542 3888 -542Q3973 -542 4018 -490Q4063 -437 4063 -341L4063 0L3979 0L3979 -323Q3979 -468 3868 -468Q3813 -468 3780 -428Q3746 -388 3746 -317L3746 0L3662 0L3662 -317Q3662 -388 3637 -428Q3612 -468 3553 -468Q3498 -468 3464 -428Q3430 -388 3430 -317L3430 0L3346 0ZM4360 12Q4278 12 4230 -26Q4181 -64 4181 -132Q4181 -200 4221 -239Q4261 -278 4348 -294L4536 -329Q4536 -462 4410 -462Q4355 -462 4323 -438Q4291 -413 4279 -367L4190 -374Q4205 -449 4262 -496Q4320 -542 4410 -542Q4512 -542 4566 -484Q4620 -427 4620 -326L4620 -107Q4620 -74 4648 -74L4669 -74L4669 0Q4657 2 4637 2Q4591 2 4568 -16Q4544 -35 4538 -77L4537 -82Q4517 -41 4468 -14Q4419 12 4360 12ZM4368 -62Q4448 -62 4492 -107Q4536 -152 4536 -218L4536 -256L4364 -224Q4310 -214 4290 -194Q4269 -173 4269 -140Q4269 -103 4296 -82Q4322 -62 4368 -62ZM4916 0Q4844 0 4810 -33Q4775 -66 4775 -136L4775 -456L4697 -456L4697 -530L4775 -530L4775 -654L4859 -654L4859 -530L5000 -530L5000 -456L4859 -456L4859 -138Q4859 -102 4875 -88Q4891 -74 4924 -74L5000 -74L5000 0L4916 0ZM5309 12Q5235 12 5180 -22Q5126 -56 5096 -118Q5066 -181 5066 -265Q5066 -349 5096 -411Q5126 -473 5180 -508Q5235 -542 5309 -542Q5401 -542 5461 -494Q5521 -447 5534 -358L5446 -352Q5437 -405 5400 -434Q5363 -462 5309 -462Q5236 -462 5195 -410Q5154 -357 5154 -265Q5154 -173 5195 -120Q5236 -68 5309 -68Q5363 -68 5400 -98Q5437 -128 5446 -188L5534 -182Q5521 -94 5461 -41Q5401 12 5309 12ZM5642 0L5642 -710L5726 -710L5726 -447Q5747 -496 5789 -519Q5831 -542 5886 -542Q5972 -542 6018 -486Q6063 -430 6063 -341L6063 0L5979 0L5979 -317Q5979 -468 5868 -468Q5804 -468 5765 -429Q5726 -390 5726 -316L5726 0L5642 0ZM6422 12Q6347 12 6292 -22Q6238 -56 6208 -118Q6179 -181 6179 -265Q6179 -349 6208 -411Q6238 -473 6292 -508Q6345 -542 6418 -542Q6487 -542 6540 -510Q6593 -477 6622 -415Q6652 -353 6652 -264L6652 -239L6267 -239Q6272 -154 6312 -111Q6353 -68 6422 -68Q6474 -68 6508 -92Q6541 -117 6554 -157L6644 -150Q6623 -79 6564 -34Q6506 12 6422 12ZM6267 -313L6560 -313Q6554 -390 6516 -426Q6477 -462 6418 -462Q6357 -462 6318 -424Q6278 -387 6267 -313ZM6963 12Q6854 12 6797 -38Q6740 -89 6734 -167L6822 -173Q6830 -125 6862 -96Q6893 -68 6963 -68Q7017 -68 7046 -86Q7076 -103 7076 -142Q7076 -163 7066 -177Q7057 -191 7029 -202Q7001 -212 6947 -222Q6873 -236 6831 -257Q6789 -278 6772 -308Q6755 -338 6755 -380Q6755 -451 6808 -496Q6860 -542 6956 -542Q7026 -542 7070 -518Q7115 -493 7138 -454Q7161 -415 7166 -372L7078 -366Q7074 -404 7046 -433Q7019 -462 6954 -462Q6897 -462 6870 -440Q6843 -418 6843 -384Q6843 -345 6868 -326Q6893 -308 6963 -296Q7041 -283 7085 -263Q7129 -243 7146 -214Q7164 -184 7164 -142Q7164 -69 7108 -28Q7051 12 6963 12Z" },
+  back: { width: 10537, d: "M336 16Q254 16 193 -15Q132 -46 96 -100Q61 -155 55 -227L145 -233Q156 -154 204 -111Q253 -68 338 -68Q412 -68 454 -96Q495 -125 495 -180Q495 -213 480 -238Q464 -264 420 -286Q377 -307 292 -328Q210 -349 162 -374Q113 -399 92 -435Q70 -471 70 -524Q70 -584 98 -630Q127 -675 180 -700Q233 -726 306 -726Q384 -726 440 -696Q496 -667 529 -616Q562 -565 570 -500L480 -494Q471 -559 428 -600Q384 -642 304 -642Q238 -642 199 -610Q160 -579 160 -528Q160 -495 176 -474Q191 -452 231 -436Q271 -419 346 -400Q435 -378 488 -348Q540 -317 562 -277Q585 -237 585 -186Q585 -124 553 -78Q521 -33 465 -8Q409 16 336 16ZM894 0Q822 0 788 -33Q753 -66 753 -136L753 -456L675 -456L675 -530L753 -530L753 -654L837 -654L837 -530L978 -530L978 -456L837 -456L837 -138Q837 -102 853 -88Q869 -74 902 -74L978 -74L978 0L894 0ZM1101 0L1101 -530L1175 -530L1178 -432Q1205 -530 1304 -530L1356 -530L1356 -450L1305 -450Q1185 -450 1185 -320L1185 0L1101 0ZM1454 0L1454 -530L1538 -530L1538 0L1454 0ZM1452 -613L1452 -711L1540 -711L1540 -613L1452 -613ZM1682 0L1682 -710L1766 -710L1766 -245L2024 -530L2136 -530L1927 -305L2145 0L2043 0L1870 -248L1766 -138L1766 0L1682 0ZM2433 12Q2358 12 2304 -22Q2249 -56 2220 -118Q2190 -181 2190 -265Q2190 -349 2220 -411Q2249 -473 2302 -508Q2356 -542 2429 -542Q2498 -542 2551 -510Q2604 -477 2634 -415Q2663 -353 2663 -264L2663 -239L2278 -239Q2283 -154 2324 -111Q2364 -68 2433 -68Q2485 -68 2518 -92Q2552 -117 2565 -157L2655 -150Q2634 -79 2576 -34Q2517 12 2433 12ZM2278 -313L2571 -313Q2565 -390 2526 -426Q2488 -462 2429 -462Q2368 -462 2328 -424Q2289 -387 2278 -313ZM2974 12Q2865 12 2808 -38Q2751 -89 2745 -167L2833 -173Q2841 -125 2872 -96Q2904 -68 2974 -68Q3028 -68 3058 -86Q3087 -103 3087 -142Q3087 -163 3078 -177Q3068 -191 3040 -202Q3012 -212 2958 -222Q2884 -236 2842 -257Q2800 -278 2783 -308Q2766 -338 2766 -380Q2766 -451 2818 -496Q2871 -542 2967 -542Q3037 -542 3082 -518Q3126 -493 3149 -454Q3172 -415 3177 -372L3089 -366Q3085 -404 3058 -433Q3030 -462 2965 -462Q2908 -462 2881 -440Q2854 -418 2854 -384Q2854 -345 2879 -326Q2904 -308 2974 -296Q3052 -283 3096 -263Q3140 -243 3158 -214Q3175 -184 3175 -142Q3175 -69 3118 -28Q3062 12 2974 12ZM3766 12Q3693 12 3638 -22Q3583 -56 3553 -118Q3523 -181 3523 -265Q3523 -350 3553 -412Q3583 -474 3638 -508Q3693 -542 3766 -542Q3839 -542 3894 -508Q3948 -474 3978 -412Q4008 -350 4008 -265Q4008 -181 3978 -118Q3948 -56 3894 -22Q3839 12 3766 12ZM3766 -68Q3839 -68 3880 -120Q3920 -173 3920 -265Q3920 -357 3880 -410Q3839 -462 3766 -462Q3693 -462 3652 -410Q3611 -357 3611 -265Q3611 -173 3652 -120Q3693 -68 3766 -68ZM4126 0L4126 -530L4203 -530L4205 -435Q4226 -490 4270 -516Q4313 -542 4368 -542Q4429 -542 4468 -515Q4508 -488 4528 -442Q4547 -397 4547 -341L4547 0L4463 0L4463 -317Q4463 -391 4436 -430Q4410 -468 4350 -468Q4289 -468 4250 -430Q4210 -391 4210 -317L4210 0L4126 0ZM4800 0Q4754 0 4725 -24Q4696 -48 4696 -100L4696 -710L4780 -710L4780 -107Q4780 -74 4813 -74L4859 -74L4859 0L4800 0ZM4966 150L4966 76L5027 76Q5055 76 5068 68Q5082 59 5089 40L5108 -10L5079 -10L4885 -530L4977 -530L5135 -88L5286 -530L5378 -530L5163 67Q5148 110 5118 130Q5088 150 5035 150L4966 150ZM5945 12Q5872 12 5817 -22Q5762 -56 5732 -118Q5702 -181 5702 -265Q5702 -350 5732 -412Q5762 -474 5817 -508Q5872 -542 5945 -542Q6018 -542 6072 -508Q6127 -474 6157 -412Q6187 -350 6187 -265Q6187 -181 6157 -118Q6127 -56 6072 -22Q6018 12 5945 12ZM5945 -68Q6018 -68 6058 -120Q6099 -173 6099 -265Q6099 -357 6058 -410Q6018 -462 5945 -462Q5872 -462 5831 -410Q5790 -357 5790 -265Q5790 -173 5831 -120Q5872 -68 5945 -68ZM6305 0L6305 -530L6382 -530L6384 -435Q6405 -490 6448 -516Q6492 -542 6547 -542Q6608 -542 6648 -515Q6687 -488 6706 -442Q6726 -397 6726 -341L6726 0L6642 0L6642 -317Q6642 -391 6616 -430Q6589 -468 6529 -468Q6468 -468 6428 -430Q6389 -391 6389 -317L6389 0L6305 0ZM7338 0Q7266 0 7232 -33Q7197 -66 7197 -136L7197 -456L7119 -456L7119 -530L7197 -530L7197 -654L7281 -654L7281 -530L7422 -530L7422 -456L7281 -456L7281 -138Q7281 -102 7297 -88Q7313 -74 7346 -74L7422 -74L7422 0L7338 0ZM7524 0L7524 -710L7608 -710L7608 -447Q7629 -496 7671 -519Q7713 -542 7768 -542Q7854 -542 7900 -486Q7945 -430 7945 -341L7945 0L7861 0L7861 -317Q7861 -468 7750 -468Q7686 -468 7647 -429Q7608 -390 7608 -316L7608 0L7524 0ZM8304 12Q8229 12 8174 -22Q8120 -56 8090 -118Q8061 -181 8061 -265Q8061 -349 8090 -411Q8120 -473 8174 -508Q8227 -542 8300 -542Q8369 -542 8422 -510Q8475 -477 8504 -415Q8534 -353 8534 -264L8534 -239L8149 -239Q8154 -154 8194 -111Q8235 -68 8304 -68Q8356 -68 8390 -92Q8423 -117 8436 -157L8526 -150Q8505 -79 8446 -34Q8388 12 8304 12ZM8149 -313L8442 -313Q8436 -390 8398 -426Q8359 -462 8300 -462Q8239 -462 8200 -424Q8160 -387 8149 -313ZM9159 12Q9104 12 9061 -12Q9018 -37 8995 -80L8992 0L8916 0L8916 -710L9000 -710L9000 -456Q9020 -489 9062 -516Q9104 -542 9159 -542Q9229 -542 9280 -508Q9331 -474 9359 -412Q9387 -350 9387 -265Q9387 -180 9359 -118Q9331 -56 9280 -22Q9229 12 9159 12ZM9154 -68Q9221 -68 9260 -121Q9299 -174 9299 -265Q9299 -357 9260 -410Q9221 -462 9156 -462Q9083 -462 9042 -410Q9000 -357 9000 -265Q9000 -174 9041 -121Q9082 -68 9154 -68ZM9712 12Q9639 12 9584 -22Q9529 -56 9499 -118Q9469 -181 9469 -265Q9469 -350 9499 -412Q9529 -474 9584 -508Q9639 -542 9712 -542Q9785 -542 9840 -508Q9894 -474 9924 -412Q9954 -350 9954 -265Q9954 -181 9924 -118Q9894 -56 9840 -22Q9785 12 9712 12ZM9712 -68Q9785 -68 9826 -120Q9866 -173 9866 -265Q9866 -357 9826 -410Q9785 -462 9712 -462Q9639 -462 9598 -410Q9557 -357 9557 -265Q9557 -173 9598 -120Q9639 -68 9712 -68ZM9999 0L10194 -272L10009 -530L10107 -530L10246 -330L10381 -530L10481 -530L10298 -270L10490 0L10392 0L10246 -214L10099 0L9999 0Z" },
+} as const;
+/** The label's one type size, px to the em. */
+const LETTER_SIZE = 11;
+
+/**
+ * A line of the label's lettering, printed in cream and standing up off the paper: its
+ * shadow falls below it, its top edge catches the light, and the ink is a touch lighter
+ * at the top of each letter than the foot.
+ */
+function Lettering({ text }: { text: keyof typeof LETTERING }) {
+  const { width, d } = LETTERING[text];
+  const id = React.useId();
+  const k = 1000 / LETTER_SIZE;
+  return (
+    <svg width={(width * LETTER_SIZE) / 1000} height={LETTER_SIZE} viewBox={`0 -800 ${width} 1000`} overflow="visible" className="shrink-0">
+      <defs>
+        <linearGradient id={`${id}-ink`} x1="0" y1="-730" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#f8ecd2" />
+          <stop offset="1" stopColor="#e0cba2" />
+        </linearGradient>
+      </defs>
+      {/* Its shadow on the paper, soft, then the hard edge right under it. */}
+      <path d={d} fill="rgb(30 4 2 / 0.45)" stroke="rgb(30 4 2 / 0.45)" strokeWidth={0.9 * k} strokeLinejoin="round" transform={`translate(${0.15 * k} ${0.85 * k})`} />
+      <path d={d} fill={LABEL.ink} stroke={LABEL.ink} strokeWidth={0.42 * k} strokeLinejoin="round" transform={`translate(0 ${0.5 * k})`} />
+      {/* The lit top edge. */}
+      <path d={d} fill="#fff6e4" stroke="#fff6e4" strokeWidth={0.3 * k} strokeLinejoin="round" transform={`translate(0 ${-0.28 * k})`} opacity="0.55" />
+      {/* The ink, spread a touch by the press. */}
+      <path d={d} fill={`url(#${id}-ink)`} stroke={`url(#${id}-ink)`} strokeWidth={0.26 * k} strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** A roundel for the label's ends: a domed brown-black disc, a cream ring, a ring of beads. */
+function Roundel({ children, flip = false }: { children: React.ReactNode; flip?: boolean }) {
+  const id = React.useId();
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 16 16"
+      className={cn("shrink-0 overflow-visible drop-shadow-[0_0.7px_0.6px_rgb(20_3_1/0.75)]", flip && "-scale-x-100")}
+    >
+      <defs>
+        <radialGradient id={`${id}-dome`} cx="0.42" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#4a2a1c" />
+          <stop offset="0.6" stopColor={LABEL.ink} />
+          <stop offset="1" stopColor="#150502" />
+        </radialGradient>
+      </defs>
+      <circle cx="8" cy="8" r="7.7" fill={`url(#${id}-dome)`} />
+      {Array.from({ length: 20 }, (_, i) => {
+        const a = (i / 20) * Math.PI * 2;
+        return <circle key={i} cx={8 + Math.cos(a) * 7.15} cy={8 + Math.sin(a) * 7.15} r="0.3" fill={LABEL.cream} opacity={0.55 + 0.4 * Math.max(0, -Math.sin(a))} />;
+      })}
+      <circle cx="8" cy="8" r="6.55" fill="none" stroke={LABEL.cream} strokeWidth="0.45" />
+      {/* Light across the top of the dome. */}
+      <path d="M3.2 5.2A5.6 5.6 0 0 1 12.8 5.2" fill="none" stroke="#fff1d8" strokeOpacity="0.22" strokeWidth="0.5" strokeLinecap="round" />
+      {children}
+    </svg>
+  );
+}
+
+/** A diya, the clay oil lamp: a shallow bowl, its rim rising to a pinched spout, the flame on the tip. */
+function Diya() {
+  return (
+    <g transform="translate(-0.5 0.4)">
+      <g transform="translate(12.2 7.15) scale(1.2) translate(-12.2 -6.6)">
+        <path d="M12.3 2.2C13.5 3.5 13.8 4.8 13.1 6 12.7 6.6 11.8 6.7 11.4 6 10.9 5.1 11.4 3.8 12.3 2.2Z" fill={LABEL.marigold} />
+        <path d="M12.2 4.2C12.6 4.8 12.7 5.3 12.5 5.7 12.3 6 11.9 6 11.8 5.7 11.6 5.2 11.8 4.8 12.2 4.2Z" fill={LABEL.cream} />
+      </g>
+      <g transform="translate(8 10) scale(0.86) translate(-8 -10)">
+        <path d="M3 8.2C5.6 8.9 9.6 8.6 12.9 6.8 12.6 7.9 12 8.9 11.2 9.8 10 11 8.6 11.6 7 11.6 4.9 11.6 3.5 10.3 3 8.2Z" fill={LABEL.cream} />
+        <path d="M4 8.75C6.2 9.2 9.2 8.95 11.8 7.7" fill="none" stroke={LABEL.ink} strokeWidth="0.42" strokeLinecap="round" />
+        {[
+          [5.2, 10.2],
+          [7.1, 10.55],
+          [9, 10.15],
+        ].map(([x, y]) => (
+          <circle key={x} cx={x} cy={y} r="0.36" fill={LABEL.ink} />
+        ))}
+        <path d="M5.8 11.4H8.6L9.1 12.5H5.3Z" fill={LABEL.cream} />
+      </g>
+    </g>
+  );
+}
+
+/** A lotus: five petals up off the water, the middle one in marigold. */
+function Lotus() {
+  const petal = "M8 3.6C9.4 5.3 9.5 8.4 8 10.6 6.5 8.4 6.6 5.3 8 3.6Z";
+  return (
+    <>
+      {[-62, 62, -31, 31].map((a) => (
+        <path
+          key={a}
+          d={petal}
+          transform={`rotate(${a} 8 10.6) ${Math.abs(a) > 40 ? "translate(8 10.6) scale(0.78) translate(-8 -10.6)" : ""}`}
+          fill={LABEL.cream}
+          stroke={LABEL.ink}
+          strokeWidth="0.4"
+        />
+      ))}
+      <path d={petal} fill={LABEL.marigold} stroke={LABEL.ink} strokeWidth="0.4" />
+      <path d="M8 5.4V9.4" stroke={LABEL.ink} strokeWidth="0.3" strokeLinecap="round" />
+      <path d="M3.6 11.6Q8 13 12.4 11.6" fill="none" stroke={LABEL.cream} strokeWidth="0.5" strokeLinecap="round" />
+    </>
+  );
+}
+
+/** A rule that tapers in toward the name and ends in a lozenge, raised like the lettering. Points right; `flip` for the right side. */
+function Taper({ flip = false }: { flip?: boolean }) {
+  const shape = (
+    <>
+      <path d="M0.4 3L11.4 2.4V3.6Z" />
+      <path d="M14 1.4L15.6 3 14 4.6 12.4 3Z" />
+    </>
+  );
+  return (
+    <svg width="17" height="6" viewBox="0 0 17 6" overflow="visible" className={cn("shrink-0", flip && "-scale-x-100")}>
+      <g fill="rgb(30 4 2 / 0.45)" transform="translate(0.15 0.85)">{shape}</g>
+      <g fill={LABEL.ink} transform="translate(0 0.5)">{shape}</g>
+      <g fill="#fff6e4" opacity="0.55" transform="translate(0 -0.28)">{shape}</g>
+      <g fill={LABEL.cream}>{shape}</g>
+    </svg>
+  );
+}
+
+/** A panel at the label's end, pressed into the paper, a roundel standing up in it. */
+function EndPanel({ children }: { children: React.ReactNode }) {
+  return (
+    <span
+      className="flex w-[19px] shrink-0 items-center justify-center shadow-[inset_0_0.8px_1.2px_rgb(20_3_1/0.7),inset_0_-0.5px_0_rgb(255_190_160/0.16)]"
+      style={{ background: `radial-gradient(90% 90% at 50% 40%, #4e2a1c, ${LABEL.field} 70%, #2c160e)` }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** A double cream rule, raised like the ink. */
+function DoubleRule() {
+  return (
+    <span
+      className="w-[2.6px] shrink-0 border-x-[0.55px] shadow-[0.4px_0.5px_0_rgb(20_3_1/0.5)]"
+      style={{ borderColor: LABEL.cream }}
+    />
+  );
+}
+
+/** One side of the box's label. Both sides are laid out alike; only the mark and the words change. */
+function Label({ text, mark }: { text: keyof typeof LETTERING; mark: React.ReactNode }) {
+  return (
+    <span
+      className="absolute inset-[1.5px] flex overflow-hidden rounded-[1.5px] shadow-[0_0.8px_1px_rgb(0_0_0/0.75),0_0_0_0.4px_rgb(0_0_0/0.55)]"
+      style={{ background: `linear-gradient(to bottom, #74432f, ${LABEL.stock} 42%, #3d2118)` }}
+    >
+      {/* Paper: fibre, and the grain over it. */}
+      <span className="absolute inset-0 opacity-70 mix-blend-multiply" style={{ backgroundImage: FIBRE, backgroundSize: "90px 90px" }} />
+      <span className="absolute inset-0 opacity-50 mix-blend-multiply" style={{ backgroundImage: PAPER, backgroundSize: "110px 110px" }} />
+      {/* Two keylines round the label: cream, raised, and brown-black just inside it. */}
+      <span className="absolute inset-[1.4px] rounded-[1px] border-[0.6px] shadow-[0_0.5px_0_rgb(20_3_1/0.45),inset_0_0.5px_0_rgb(20_3_1/0.45)]" style={{ borderColor: LABEL.cream }} />
+      <span className="absolute inset-[2.5px] border-[0.4px] opacity-70" style={{ borderColor: LABEL.ink }} />
+      <span className="absolute inset-[3px] flex items-stretch">
+        <EndPanel>
+          <Roundel>{mark}</Roundel>
+        </EndPanel>
+        <DoubleRule />
+        <span
+          className="flex flex-1 items-center justify-center gap-[6px] shadow-[inset_0_0.6px_1px_rgb(20_3_1/0.45)]"
+          style={{
+            backgroundImage: `radial-gradient(64% 130% at 50% 48%, rgb(100 56 39 / 0.96) 28%, rgb(94 52 36 / 0.55) 60%, transparent), ${TRELLIS}`,
+            backgroundSize: "100% 100%, 8px 8px",
+            backgroundPosition: "center",
+          }}
+        >
+          <Taper />
+          <Lettering text={text} />
+          <Taper flip />
+        </span>
+        <DoubleRule />
+        <EndPanel>
+          <Roundel flip>{mark}</Roundel>
+        </EndPanel>
+      </span>
+      {/* The light: brightest across the middle, falling off into the ends and the folds. */}
+      <span className="absolute inset-0 [background:radial-gradient(75%_140%_at_50%_35%,rgb(255_220_190/0.12),transparent_55%),radial-gradient(120%_180%_at_50%_50%,transparent_55%,rgb(20_8_4/0.5))]" />
+      {/* Rubbed pale at the corners where the fingers hold the box. */}
+      <span className="absolute inset-0 mix-blend-screen [background:radial-gradient(10px_7px_at_0%_0%,rgb(242_225_189/0.14),transparent),radial-gradient(12px_8px_at_100%_100%,rgb(242_225_189/0.12),transparent)]" />
+      {/* Its edge: lit along the top, turned under along the foot. */}
+      <span className="absolute inset-0 rounded-[inherit] shadow-[inset_0_0.6px_0_rgb(255_215_185/0.38),inset_0_-0.8px_0.6px_rgb(20_3_1/0.6),inset_0.6px_0_0.6px_rgb(20_3_1/0.3),inset_-0.6px_0_0.6px_rgb(20_3_1/0.3)]" />
+    </span>
+  );
+}
+
 /** What the box says when something needs saying. Printed as briefly as a matchbox would. */
 const HINTS = {
   /** Pressed without a lit match. */
@@ -104,8 +328,64 @@ const CATCH_MS = 260;
 const SPREAD_MS = 1150;
 const HOLE_AT = 560;
 const HOLE_MS = 1700;
-const RENEW_AT = HOLE_AT + HOLE_MS + 190;
-const RENEW_MS = 620;
+const RENEW_AT = HOLE_AT + HOLE_MS + 60;
+/**
+ * Then the box is turned over, as you would a real one, to the striker on its other
+ * side. It's a solid box, lit from above: picked up and turned in the hand, it shows
+ * its cover as it goes, and it's set back down on its other side and rocks still.
+ *
+ * It's one movement, a flick (`TURN_EASE`): the fingers take hold and the near edge
+ * dips toward you as they gather, which runs straight on into the turn; it's lifted,
+ * turned over fastest as it goes edge-on, and comes down onto the table still turning
+ * a little, so it lands on its edge, rocks past flat and back, and is still. The rock
+ * starts at the speed it landed with, so the two are one movement too.
+ */
+const TURN_MS = 640;
+/**
+ * The flick, as a cubic bezier from flat to over: the first point below zero is the
+ * dip as the fingers gather; the last short of 1 is the speed it lands with.
+ */
+const TURN_EASE = [0.3, -0.16, 0.58, 0.88] as const;
+/** How fast it rocks on landing: a rock in `TURN_ROCK_MS`. How far is down to how fast it landed. */
+const TURN_ROCK_MS = 210;
+/** How fast the rocking dies: at 0.35 one rock is nearly all of it; the box is card, it doesn't ring. */
+const TURN_DAMP = 0.35;
+/**
+ * A hand doesn't turn a box about a perfect axis: one end leads a touch (`TURN_YAW`,
+ * degrees) and it swings a little in the plane of the table (`TURN_ROLL`). Both come
+ * and go with the turn, and are gone when it lands.
+ */
+const TURN_YAW = 2.4;
+const TURN_ROLL = 0.6;
+/** How far it's lifted toward you to turn it, in px. */
+const TURN_LIFT = 16;
+/** How thick the box is, in px: the height of the cover that goes by as it turns. */
+const BOX_DEPTH = 26;
+/** Distance to the eye for the turn, in px: lower is more dramatic. */
+const TURN_PERSPECTIVE = 560;
+/** From the start of the turn until it's still, and takes presses again. */
+const RENEW_MS = TURN_MS + TURN_ROCK_MS * 1.2;
+/** The light over the table: up and a little toward you, as a slope from the eye. */
+const LIGHT_UP = (35 * Math.PI) / 180;
+/** Every face of the box turns together, off transforms set on the button. */
+const FLIP = "[transform:var(--flip)] [backface-visibility:hidden]";
+/** A cubic bezier ease, as CSS has it: how far along at `x` of the time. */
+const bezier = (x1: number, y1: number, x2: number, y2: number) => {
+  const at = (a: number, b: number, t: number) => 3 * a * (1 - t) ** 2 * t + 3 * b * (1 - t) * t * t + t ** 3;
+  const slope = (a: number, b: number, t: number) => 3 * a * (1 - t) ** 2 + 6 * (b - a) * (1 - t) * t + 3 * (1 - b) * t * t;
+  return (x: number) => {
+    let t = x;
+    for (let i = 0; i < 8; i++) {
+      const dx = slope(x1, x2, t);
+      if (Math.abs(dx) < 1e-6) break;
+      t = clamp(t - (at(x1, x2, t) - x) / dx, 0, 1);
+    }
+    return at(y1, y2, t);
+  };
+};
+const turnEase = bezier(...TURN_EASE);
+/** How fast it's turning as it lands, in degrees a millisecond: the end slope of the flick. */
+const LAND_SPEED = (180 * (1 - TURN_EASE[3])) / (1 - TURN_EASE[2]) / TURN_MS;
 /**
  * The two fields the burn keys off, each a gradient falling away from the spot with
  * noise in it. The fire's is mostly distance, so it spreads as a ring with a wandering
@@ -447,7 +727,11 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
     const burnRef = React.useRef<HTMLSpanElement | null>(null);
     const burnGlowRef = React.useRef<SVGGElement | null>(null);
     const emberRimRef = React.useRef<SVGGElement | null>(null);
-    const renewEdgeRef = React.useRef<HTMLSpanElement | null>(null);
+    const shadeRef = React.useRef<HTMLSpanElement | null>(null);
+    const sheenRef = React.useRef<HTMLSpanElement | null>(null);
+    const tableShadowRef = React.useRef<HTMLSpanElement | null>(null);
+    const edgeRefs = React.useRef<(HTMLSpanElement | null)[]>([]);
+    const scuffRef = React.useRef<SVGGElement | null>(null);
     const burnReachRef = React.useRef<SVGRadialGradientElement | null>(null);
     const burnFrontRefs = React.useRef<(SVGFEComponentTransferElement | null)[]>([]);
     const coalsRef = React.useRef<SVGGElement | null>(null);
@@ -493,6 +777,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       burn: 0,
       spent: false,
       shakeAt: 0,
+      /** Which side of the box is up: it's turned over for a fresh strip. */
+      side: 0,
       /** A fresh match being brought up into the fingers, from `readyAt`. */
       arriving: false,
       /** How far through its arrival it is, 0 to 1. */
@@ -503,7 +789,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       bare: false,
       flash: 0,
       /** The strip burning: where it caught (in the strip's own px), when, and how far the fire must go. */
-      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; seated?: boolean },
+      stripBurn: null as null | { x: number; y: number; t0: number; reach: number; w: number; h: number; turned?: boolean; shook?: number; landed?: boolean },
       /** Flames licking up off the burning edge. */
       blaze: [] as Lick[],
       fallen: [] as Fallen[],
@@ -922,7 +1208,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       // and draws pale fumes off it, then it catches with a soft whoomp, and fire runs out
       // through the strip, the print and all. The char behind burns through in patches,
       // ringed with embers, flakes of ash lifting off, until there's nothing left; then
-      // a fresh strip slides in. Most of it runs in the frame loop, off `stripBurn`.
+      // the box is turned over to the fresh strip on its other side. Most of it runs in
+      // the frame loop, off `stripBurn`.
       const button = buttonRef.current;
       const striker = strikerRef.current;
       const w = striker?.offsetWidth ?? 0;
@@ -1023,8 +1310,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       later(() => {
         if (s.stripBurn === thisBurn) setRenewing(true);
       }, HOLE_AT + HOLE_MS * 0.75);
-      // The next match waits for the fresh strip: it slides into the fingers as the strip
-      // knocks home, and is in hand as the box takes presses again.
+      // The next match waits for the fresh side: it slides into the fingers as the box
+      // lands, and is in hand as it takes presses again.
       const pressedAt = performance.now();
       shakeOut(() => dropMatch(Math.max(REFILL_MS, pressedAt + COOLDOWN - ARRIVE_MS * 0.55 - performance.now())));
       later(() => {
@@ -1911,52 +2198,125 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           }
         }
 
-        // The fresh strip slides in over the empty slot, print and all, its edge
-        // shading the dark it's sliding over.
-        const strip = strikerRef.current;
-        const print = labelRef.current;
+        // The box is turned over to its other side: see TURN_MS. It turns about the long
+        // axis through its middle; `turn` is how far over it is, 0 to 180.
+        const shade = shadeRef.current;
         const layer = burnRef.current;
-        const edge = renewEdgeRef.current;
-        if (age >= RENEW_AT && age <= COOLDOWN) {
-          const v = clamp((age - RENEW_AT) / RENEW_MS, 0, 1);
-          // Ease out with a slight overshoot: it runs a hair past home and seats.
-          const settle = 1 + 1.4 * Math.pow(v - 1, 3) + 0.4 * Math.pow(v - 1, 2);
-          const at = burn.w * (1 - settle);
-          if (!burn.seated && v > 0.71 && button) {
-            burn.seated = true;
-            button.animate(
-              [{ translate: "0 0" }, { translate: "-1px 0", offset: 0.3 }, { translate: "0 0" }],
-              { duration: 260, easing: "cubic-bezier(0.3, 0.7, 0.3, 1)" },
-            );
+        if (age >= RENEW_AT && age <= COOLDOWN && button) {
+          const r = age - RENEW_AT;
+          let turn: number;
+          if (r < TURN_MS) {
+            turn = 180 * turnEase(r / TURN_MS);
+          } else {
+            // Down on its edge: it rocks past flat and back, from the speed it landed
+            // with, losing most of it each time.
+            const t = r - TURN_MS;
+            const w = (2 * Math.PI) / TURN_ROCK_MS;
+            turn = 180 + (LAND_SPEED / w) * Math.exp(-TURN_DAMP * w * t) * Math.sin(w * t);
           }
-          const shown = (x: number, pad: number) =>
-            `polygon(${-pad}px ${-pad}px, ${x.toFixed(1)}px ${-pad}px, ${x.toFixed(1)}px calc(100% + ${pad}px), ${-pad}px calc(100% + ${pad}px))`;
-          if (strip) {
-            strip.style.translate = `${at.toFixed(1)}px 0`;
-            strip.style.clipPath = shown(burn.w - at + 1, 2);
+          // How far through the turn, for what comes and goes with it.
+          const over01 = clamp(turn / 180, 0, 1);
+          const swing = Math.sin(Math.PI * over01);
+          // Pressed a touch into the table as the fingers gather, then lifted, highest as
+          // it goes edge-on, and set down with the turn.
+          const lift = turn < 0 ? turn * 0.3 : TURN_LIFT * swing ** 0.85;
+          const yaw = TURN_YAW * swing;
+          const roll = TURN_ROLL * swing;
+          // It's one face or the other that's up: the one this side of edge-on. (Without
+          // the turn, it changes over halfway through, while it's dimmed.)
+          const over = reduceMotion ? r >= RENEW_MS / 2 : turn > 90;
+          if (over && !burn.turned) {
+            // Edge-on, it's the other side: the fresh strip, with old marks of its own.
+            burn.turned = true;
+            if (layer) layer.style.opacity = "0";
+            coalsRef.current?.setAttribute("opacity", "0");
+            s.side = 1 - s.side;
+            scuffRef.current?.style.setProperty("transform", s.side ? "rotate(180deg)" : "");
+            const streak = streakRef.current;
+            if (streak) wear(streak);
           }
-          if (print) {
-            print.style.translate = `${at.toFixed(1)}px 0`;
-            print.style.clipPath = shown(burn.w - (print.offsetLeft - INSET) - at, 12);
-          }
-          if (layer) layer.style.clipPath = shown(at, 0);
-          if (edge) {
-            edge.style.opacity = "1";
-            edge.style.translate = `${(at - 12).toFixed(1)}px 0`;
+          const tilt = over ? turn - 180 : turn;
+          const rad = (tilt * Math.PI) / 180;
+          if (reduceMotion) {
+            // No turn: the box dims, and comes back up fresh.
+            if (shade) shade.style.opacity = (0.85 * Math.sin(Math.PI * clamp(r / RENEW_MS, 0, 1))).toFixed(3);
+          } else {
+            const h = button.offsetHeight;
+            const depth = BOX_DEPTH / 2;
+            // The box's middle is half its depth below the face, lifted toward you.
+            const centre = `perspective(${TURN_PERSPECTIVE}px) translateZ(${(lift - depth).toFixed(2)}px) rotateZ(${roll.toFixed(2)}deg) rotateY(${yaw.toFixed(2)}deg) rotateX(${tilt.toFixed(2)}deg)`;
+            button.style.setProperty("--flip", `${centre} translateZ(${depth}px)`);
+            // Its edges, top and bottom: whichever turns toward you shows.
+            button.style.setProperty("--edge-top", `${centre} translateY(${(-h / 2).toFixed(1)}px) rotateX(90deg)`);
+            button.style.setProperty("--edge-bottom", `${centre} translateY(${(h / 2).toFixed(1)}px) rotateX(-90deg)`);
+            // Lit from above: a face takes the light as it tips back toward it, then goes
+            // dark as it turns away; an edge is lit as it faces up.
+            const rest = Math.cos(LIGHT_UP);
+            const face = Math.cos(rad - LIGHT_UP) / rest;
+            if (shade) shade.style.opacity = clamp(0.75 * (1 - face), 0, 0.85).toFixed(3);
+            if (sheenRef.current) sheenRef.current.style.opacity = clamp((face - 1) * 3.2, 0, 0.5).toFixed(3);
+            const lit = [Math.sin(LIGHT_UP - rad), Math.sin(rad - LIGHT_UP)];
+            edgeRefs.current.forEach((edge, i) => {
+              if (!edge) return;
+              if (!burn.turned) edge.dataset.cover = String(s.side);
+              edge.style.setProperty("--shade", clamp(0.42 - 0.6 * lit[i], 0, 0.6).toFixed(3));
+            });
+            // Its shadow stays on the table, and spreads and fades as the box comes up off
+            // it; it's as deep as the box is, seen from above.
+            const shadow = tableShadowRef.current;
+            if (shadow) {
+              const k = Math.max(0, lift) / TURN_LIFT;
+              const deep = Math.abs(Math.cos(rad)) + (BOX_DEPTH / h) * Math.abs(Math.sin(rad));
+              shadow.style.transform = `translateY(${(k * 5).toFixed(2)}px) rotate(${roll.toFixed(2)}deg) scale(${(1 + k * 0.03).toFixed(4)}, ${deep.toFixed(4)})`;
+              shadow.style.opacity = (1 - k * 0.55).toFixed(3);
+            }
+            // As the burnt side tips away, the loose ash shakes off its edge.
+            if (!burn.turned && tilt > 12) {
+              burn.shook = (burn.shook ?? 0) + dt * 60;
+              for (; burn.shook >= 1; burn.shook -= 1) {
+                const x = INSET + Math.random() * burn.w;
+                s.sparks.push({
+                  x,
+                  y: INSET + Math.random() * 6,
+                  vx: (Math.random() - 0.5) * 22,
+                  vy: -(10 + Math.random() * 22),
+                  life: 0.5 + Math.random() * 0.5,
+                  age: 0,
+                  ember: false,
+                  wobble: Math.random() * Math.PI * 2,
+                  ash: true,
+                  size: 0.6 + Math.random() * 1.1,
+                });
+              }
+            }
+            // Set down, it puffs a little dust out from under it.
+            if (!burn.landed && r >= TURN_MS) {
+              burn.landed = true;
+              const w = button.offsetWidth;
+              for (const x of [w * 0.12, w * 0.5, w * 0.88]) {
+                puff(x, h + 1, 1, 0.42, (x - w / 2) * 0.12, 14, "150, 140, 132");
+              }
+              button.animate(
+                [{ translate: "0 0" }, { translate: "0 0.8px", offset: 0.25 }, { translate: "0 0" }],
+                { duration: 220, easing: "cubic-bezier(0.25, 0.8, 0.3, 1)" },
+              );
+            }
           }
         }
         if (age > COOLDOWN + 30) {
           s.stripBurn = null;
-          for (const el of [strip, print]) {
-            if (!el) continue;
-            el.style.translate = "";
-            el.style.clipPath = "";
+          for (const name of ["--flip", "--edge-top", "--edge-bottom"]) button?.style.removeProperty(name);
+          if (shade) shade.style.opacity = "0";
+          if (sheenRef.current) sheenRef.current.style.opacity = "0";
+          const shadow = tableShadowRef.current;
+          if (shadow) {
+            shadow.style.transform = "";
+            shadow.style.opacity = "";
           }
           if (layer) {
             layer.style.opacity = "0";
             layer.style.clipPath = "";
           }
-          if (edge) edge.style.opacity = "0";
           coalsRef.current?.setAttribute("opacity", "0");
         }
       }
@@ -2390,39 +2750,87 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         onBlur={handleBlur}
         className={cn(
           "group/match relative isolate inline-flex h-12 min-w-64 touch-none items-center justify-center rounded-[13.5px] px-6 outline-none select-none",
-          // The box's printed sleeve: black ink on card, with a soft light from above.
-          "bg-[radial-gradient(120%_100%_at_50%_0%,rgb(255_255_255/0.07),transparent_60%),linear-gradient(to_bottom,#24211f,#131110)]",
-          "shadow-[0_0_0_1px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.1),0_1px_1px_rgb(0_0_0/0.16),0_2px_4px_-1px_rgb(0_0_0/0.12),0_8px_16px_-6px_rgb(0_0_0/0.2)]",
-          "dark:shadow-[0_0_0_1px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.1),0_1px_1px_rgb(0_0_0/0.3),0_2px_4px_-1px_rgb(0_0_0/0.25),0_8px_16px_-6px_rgb(0_0_0/0.35)]",
           "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           disabled ? "cursor-not-allowed opacity-50" : "cursor-none",
           className,
         )}
         {...props}
       >
+        {/* The box's shadow on the table. It stays on the table when the box is turned. */}
+        <span
+          ref={tableShadowRef}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[13.5px] shadow-[0_1px_1px_rgb(0_0_0/0.16),0_2px_4px_-1px_rgb(0_0_0/0.12),0_8px_16px_-6px_rgb(0_0_0/0.2)] dark:shadow-[0_1px_1px_rgb(0_0_0/0.3),0_2px_4px_-1px_rgb(0_0_0/0.25),0_8px_16px_-6px_rgb(0_0_0/0.35)]"
+        />
+        {/* The box's printed sleeve: black ink on card, with a soft light from above. It's a
+            layer of its own, not the button's background, so that it turns over with the
+            box. Every layer of the box fills it, so they all turn about the same centre. */}
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0 rounded-[13.5px]",
+            "bg-[radial-gradient(120%_100%_at_50%_0%,rgb(255_255_255/0.07),transparent_60%),linear-gradient(to_bottom,#24211f,#131110)]",
+            "shadow-[0_0_0_1px_rgb(0_0_0/0.85),inset_0_1px_0_rgb(255_255_255/0.1)]",
+            FLIP,
+          )}
+        />
+        {/* The box's covers, top and bottom, seen only as it's turned over: the striker is
+            on its narrow side, so turning it shows a cover going by, printed the way an
+            Indian matchbox label was (see LABEL). The front carries the name, the back the
+            small print. A turn shows whichever is really there (see `side`). */}
+        {[0, 1].map((i) => (
+          <span
+            key={i}
+            ref={(el) => {
+              edgeRefs.current[i] = el;
+            }}
+            aria-hidden
+            className={cn(
+              "group/cover pointer-events-none absolute inset-x-[4px] top-1/2 overflow-hidden rounded-[3px] bg-[linear-gradient(to_bottom,#1f1b19,#121010)] [backface-visibility:hidden]",
+              i ? "[transform:var(--edge-bottom,scale(0))]" : "[transform:var(--edge-top,scale(0))]",
+            )}
+            style={{ height: BOX_DEPTH, marginTop: -BOX_DEPTH / 2 }}
+          >
+            {/* The label: the name on the front, the small print on the back. */}
+            <span className="absolute inset-0 group-data-[cover=1]/cover:opacity-0">
+              <Label text="front" mark={<Diya />} />
+            </span>
+            <span className="absolute inset-0 opacity-0 group-data-[cover=1]/cover:opacity-100">
+              <Label text="back" mark={<Lotus />} />
+            </span>
+            {/* The folds: lit along the top, in shadow along the bottom, the card's cut edge
+                dark all round. */}
+            <span className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_0_rgb(255_240_215/0.28),inset_0_-1px_1.5px_rgb(0_0_0/0.55),inset_0_0_0_0.5px_rgb(0_0_0/0.6)]" />
+            <span className="absolute inset-x-0 top-0 h-1/2 bg-[linear-gradient(to_bottom,rgb(255_245_225/0.12),transparent)]" />
+            {/* In shade or in the light, by which way it faces. */}
+            <span className="absolute inset-0 bg-black" style={{ opacity: "var(--shade, 0.6)" }} />
+          </span>
+        ))}
         {/* The sleeve's print: paper grain, a fine cream rule just inside the edge with a
             dot at each end, and the corners rubbed back to the grey card underneath. */}
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[13.5px] opacity-25 mix-blend-soft-light"
+          className={cn("pointer-events-none absolute inset-0 rounded-[13.5px] opacity-25 mix-blend-soft-light", FLIP)}
           style={{ backgroundImage: PAPER, backgroundSize: "160px 160px" }}
         />
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-[1.25px] rounded-[12.25px] border-[0.5px] border-[#e8d6b4]/[0.16]"
+          className={cn("pointer-events-none absolute inset-[1.25px] rounded-[12.25px] border-[0.5px] border-[#e8d6b4]/[0.16]", FLIP)}
         />
-        <span aria-hidden className="pointer-events-none absolute top-1/2 left-[2.5px] size-[1.5px] -translate-y-1/2 rounded-full bg-[#e8d6b4]/25" />
-        <span aria-hidden className="pointer-events-none absolute top-1/2 right-[2.5px] size-[1.5px] -translate-y-1/2 rounded-full bg-[#e8d6b4]/25" />
+        <span aria-hidden className={cn("pointer-events-none absolute inset-0 flex items-center justify-between px-[2.5px]", FLIP)}>
+          <span className="size-[1.5px] rounded-full bg-[#e8d6b4]/25" />
+          <span className="size-[1.5px] rounded-full bg-[#e8d6b4]/25" />
+        </span>
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[13.5px] [background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
+          className="pointer-events-none absolute inset-0 rounded-[13.5px] [transform:var(--flip)] [backface-visibility:hidden] [background:radial-gradient(7px_5px_at_1px_1px,rgb(150_140_130/0.22),transparent),radial-gradient(9px_6px_at_calc(100%-1px)_calc(100%-1px),rgb(150_140_130/0.18),transparent),radial-gradient(6px_4px_at_calc(100%-2px)_1px,rgb(150_140_130/0.12),transparent)]"
         />
 
         {/* The striker: red phosphorus and powdered glass, glued to the side of the box. */}
         <span
           ref={strikerRef}
           aria-hidden
-          className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-[10.5px] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
+          className="pointer-events-none absolute inset-[3px] overflow-hidden rounded-[10.5px] [transform:var(--flip)] [backface-visibility:hidden] bg-[linear-gradient(to_bottom,#5e3424,#4c2a1d_55%,#3d2118)] shadow-[inset_0_1px_2px_rgb(0_0_0/0.65),inset_0_-1px_0_rgb(255_225_200/0.07),0_0_0_0.5px_rgb(240_220_190/0.14),0_1px_0_rgb(255_240_220/0.05)]"
         >
           <svg className="absolute inset-0 h-full w-full" aria-hidden>
             <defs>
@@ -2500,7 +2908,9 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             <rect width="100%" height="100%" fill={`url(#${id}-hatch)`} opacity="0.5" mask={`url(#${id}-wearmask)`} />
             <rect width="100%" height="100%" filter={`url(#${id}-grit)`} />
             {/* Old strikes. */}
-            <g filter={`url(#${id}-scuff)`}>
+            {/* Turned over, the box shows its other side: the same sort of marks, the other
+                way up. */}
+            <g ref={scuffRef} filter={`url(#${id}-scuff)`} style={{ transformBox: "view-box", transformOrigin: "50% 50%" }}>
               {OLD_MARKS.map((mark, i) =>
                 mark.tone === "soot" ? (
                   <ellipse
@@ -2586,7 +2996,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
             something to say, and the rules step aside to make room. */}
         <span
           ref={labelRef}
-          className="relative z-[1] flex items-center gap-[7px] text-[14px] leading-none font-semibold tracking-[0.14em] text-[#ecdcbf] uppercase tabular-nums"
+          className="relative z-[1] flex items-center gap-[7px] text-[14px] leading-none font-semibold tracking-[0.14em] text-[#ecdcbf] uppercase tabular-nums [transform:var(--flip)] [backface-visibility:hidden]"
           style={{ textShadow: PRESSED }}
         >
           <span
@@ -2682,7 +3092,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           </span>
         </span>
         {/* The strip burning, over the print and all, and the empty slot it leaves. */}
-        <span ref={burnRef} aria-hidden className="pointer-events-none absolute inset-[3px] z-[1] overflow-hidden rounded-[10.5px] opacity-0">
+        <span ref={burnRef} aria-hidden className="pointer-events-none absolute inset-[3px] z-[1] overflow-hidden rounded-[10.5px] opacity-0 [transform:var(--flip)] [backface-visibility:hidden]">
           <svg className="absolute inset-0 h-full w-full">
             <defs>
               <radialGradient ref={burnReachRef} id={`${id}-stripreach`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1">
@@ -2781,12 +3191,18 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
               <rect width="100%" height="100%" fill={`url(#${id}-void)`} mask={`url(#${id}-stripholemask)`} />
             </g>
           </svg>
-          {/* The fresh strip's edge, shading the dark as it slides in. */}
-          <span
-            ref={renewEdgeRef}
-            className="absolute inset-y-0 left-0 w-[12px] opacity-0 [background:linear-gradient(to_right,transparent,rgb(0_0_0/0.6))]"
-          />
         </span>
+        {/* The box's face in shadow, as it turns away from the light over it. */}
+        <span ref={shadeRef} aria-hidden className={cn("pointer-events-none absolute inset-0 z-[1] rounded-[13.5px] bg-black opacity-0", FLIP)} />
+        {/* And catching the light, as it tips back toward it. */}
+        <span
+          ref={sheenRef}
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-0 z-[1] rounded-[13.5px] opacity-0 mix-blend-soft-light [background:linear-gradient(to_bottom,rgb(255_244_228/0.9),rgb(255_244_228/0.25))]",
+            FLIP,
+          )}
+        />
         <span className="sr-only">
           {lit ? "Match lit. Press now to go ahead, or Escape to put it out." : "Strike a match across the box to light it first."}
         </span>
