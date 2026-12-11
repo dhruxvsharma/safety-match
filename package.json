@@ -18,6 +18,7 @@
     "matchbox",
     "ui-component"
   ],
+  "homepage": "https://safety-match.vercel.app",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/dhruxvsharma/safety-match.git"

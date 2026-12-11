@@ -22,7 +22,7 @@ const item = {
       content: source,
     },
   ],
-  docs: "Demo, props and notes: https://github.com/dhruxvsharma/safety-match",
+  docs: "Live demo: https://safety-match.vercel.app · Props and notes: https://github.com/dhruxvsharma/safety-match",
   categories: ["button", "animation"],
 };
 

@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 
 const REPO = "https://github.com/dhruxvsharma/safety-match";
 const REGISTRY = "https://raw.githubusercontent.com/dhruxvsharma/safety-match/main/public/r/safety-match.json";
-const X = "https://x.com/Dhruxvsharma";
+const X = "https://x.com/dhruxvsharma";
 const LINKEDIN = "https://www.linkedin.com/in/dhruxvsharma/";
 
 /** Links that leave the page open in a new tab; anchors within it stay put. */
@@ -1429,6 +1429,7 @@ function Footer() {
       <Row inner="grid grid-cols-2 sm:grid-cols-4">
         <Cell label="Crafted by" className="border-r border-b">
           <FLink href={X}>@dhruxvsharma</FLink>
+          <span className="font-sans text-[13px] text-pretty text-subtle">Designer studying UX and interaction design.</span>
         </Cell>
         <Cell label="Built with" className="border-b sm:border-r">
           <span>React 19</span>

@@ -3,13 +3,86 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Safety Match · a React button you strike before it works</title>
+    <title>Safety Match · a React button you strike before it works · by Dhruv Sharma</title>
     <meta
       name="description"
-      content="Safety Match is an open-source React button that only works once you've struck a match on it. Strike it across the box, press while it burns, and the strip goes up in flames."
+      content="Safety Match is an open-source React button that only works once you've struck a match on it. Strike it across the box, press while it burns, and the strip goes up in flames. Designed and built by Dhruv Sharma (@dhruxvsharma)."
     />
     <meta name="author" content="Dhruv Sharma" />
+    <meta name="creator" content="Dhruv Sharma" />
+    <meta name="keywords" content="Safety Match, React button, shadcn component, Tailwind CSS, interaction design, design engineering, micro-interaction, Dhruv Sharma, dhruxvsharma" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <link rel="canonical" href="https://safety-match.vercel.app/" />
+
+    <!-- Who made it: rel="me" ties this page to the author's profiles -->
+    <link rel="author" href="https://github.com/dhruxvsharma" />
+    <link rel="me" href="https://x.com/dhruxvsharma" />
+    <link rel="me" href="https://www.linkedin.com/in/dhruxvsharma/" />
+    <link rel="me" href="https://github.com/dhruxvsharma" />
+
+    <!-- Link previews -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Safety Match" />
+    <meta property="og:url" content="https://safety-match.vercel.app/" />
+    <meta property="og:title" content="Safety Match · a React button you strike before it works" />
+    <meta property="og:description" content="An open-source React button you have to strike a match on before it works. Designed and built by Dhruv Sharma." />
+    <meta property="og:image" content="https://safety-match.vercel.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Safety Match, a React button by Dhruv Sharma: a lit match beside the button's name" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@dhruxvsharma" />
+    <meta name="twitter:creator" content="@dhruxvsharma" />
+    <meta name="twitter:title" content="Safety Match · a React button you strike before it works" />
+    <meta name="twitter:description" content="An open-source React button you have to strike a match on before it works. Designed and built by Dhruv Sharma." />
+    <meta name="twitter:image" content="https://safety-match.vercel.app/og.png" />
+    <meta name="twitter:image:alt" content="Safety Match, a React button by Dhruv Sharma: a lit match beside the button's name" />
+
+    <!-- For search engines: what this is, and who made it -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Person",
+            "@id": "https://safety-match.vercel.app/#dhruv",
+            "name": "Dhruv Sharma",
+            "alternateName": "dhruxvsharma",
+            "jobTitle": "Designer",
+            "description": "Designer studying UX and interaction design, with a strong interest in design engineering. Also a video editor and content creator.",
+            "knowsAbout": ["UX design", "Interaction design", "Design engineering", "Video editing", "Content creation", "React"],
+            "url": "https://github.com/dhruxvsharma",
+            "sameAs": ["https://x.com/dhruxvsharma", "https://www.linkedin.com/in/dhruxvsharma/", "https://github.com/dhruxvsharma"]
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://safety-match.vercel.app/#site",
+            "url": "https://safety-match.vercel.app/",
+            "name": "Safety Match",
+            "inLanguage": "en",
+            "author": { "@id": "https://safety-match.vercel.app/#dhruv" }
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "name": "Safety Match",
+            "description": "A React button you have to strike a match on before it works. Strike it across the box, press while it burns, and the strip goes up in flames. Built with Tailwind CSS; installs with the shadcn CLI.",
+            "url": "https://safety-match.vercel.app/",
+            "codeRepository": "https://github.com/dhruxvsharma/safety-match",
+            "programmingLanguage": ["TypeScript", "React"],
+            "runtimePlatform": "Web browser",
+            "license": "https://opensource.org/licenses/MIT",
+            "image": "https://safety-match.vercel.app/og.png",
+            "keywords": "React, button, shadcn, Tailwind CSS, interaction design, micro-interaction",
+            "author": { "@id": "https://safety-match.vercel.app/#dhruv" },
+            "creator": { "@id": "https://safety-match.vercel.app/#dhruv" }
+          }
+        ]
+      }
+    </script>
+
     <link rel="icon" href="/src/assets/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f0f0e" media="(prefers-color-scheme: dark)" />
     <script>
@@ -21,7 +94,15 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- What crawlers and no-JS readers see; React replaces it on load -->
+    <div id="root">
+      <main style="max-width: 640px; margin: 64px auto; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.6">
+        <h1>Safety Match</h1>
+        <p>A React button you have to strike before it works. Drag a match across the strip to light it, then press while it burns, and the strip goes up in flames. Built with React and Tailwind CSS; installs with the shadcn CLI.</p>
+        <p><a href="https://github.com/dhruxvsharma/safety-match">Source on GitHub</a></p>
+        <p>Designed and built by <a href="https://x.com/dhruxvsharma">Dhruv Sharma (@dhruxvsharma)</a>, a designer studying UX and interaction design, with a strong interest in design engineering, and a video editor and content creator. Also on <a href="https://www.linkedin.com/in/dhruxvsharma/">LinkedIn</a> and <a href="https://github.com/dhruxvsharma">GitHub</a>.</p>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
