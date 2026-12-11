@@ -31,6 +31,9 @@ const REGISTRY = "https://raw.githubusercontent.com/dhruxvsharma/safety-match/ma
 const X = "https://x.com/Dhruxvsharma";
 const LINKEDIN = "https://www.linkedin.com/in/dhruxvsharma/";
 
+/** Links that leave the page open in a new tab; anchors within it stay put. */
+const away = (href: string) => (/^https?:/.test(href) ? { target: "_blank", rel: "noopener noreferrer" } : {});
+
 /* ------------------------------------------------------------------ hooks */
 
 function useTheme() {
@@ -623,6 +626,7 @@ function Pill({ href, icon, out, children }: { href: string; icon: IconSvgElemen
   return (
     <a
       href={href}
+      {...away(href)}
       className="group inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-muted transition-[color,background-color,scale] duration-200 hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground active:scale-[0.97]"
     >
       {children}
@@ -775,6 +779,7 @@ function Install() {
                 Copy{" "}
                 <a
                   href={`${REPO}/blob/main/src/components/safety-match.tsx`}
+                  {...away(REPO)}
                   className="group inline-flex items-center gap-1 font-mono text-[12.5px] underline decoration-line underline-offset-4 transition-[text-decoration-color] hover:decoration-current"
                 >
                   safety-match.tsx
@@ -1372,7 +1377,7 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
 
 function FLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} className="w-fit underline decoration-line underline-offset-4 transition-[text-decoration-color,color] duration-200 hover:text-foreground hover:decoration-[var(--ember)]">
+    <a href={href} {...away(href)} className="w-fit underline decoration-line underline-offset-4 transition-[text-decoration-color,color] duration-200 hover:text-foreground hover:decoration-[var(--ember)]">
       {children}
     </a>
   );
@@ -1380,7 +1385,7 @@ function FLink({ href, children }: { href: string; children: ReactNode }) {
 
 function Social({ href, icon, children }: { href: string; icon: IconSvgElement; children: ReactNode }) {
   return (
-    <a href={href} className="group flex w-fit items-center gap-1.5">
+    <a href={href} {...away(href)} className="group flex w-fit items-center gap-1.5">
       <Icon icon={icon} size={13} className="text-subtle transition-[color,scale] duration-200 group-hover:scale-110 group-hover:text-foreground" />
       <span className="underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-200 group-hover:decoration-[var(--ember)]">{children}</span>
     </a>
@@ -1421,41 +1426,35 @@ function Wordmark() {
 function Footer() {
   return (
     <footer>
-      <Row inner="grid grid-cols-2 sm:grid-cols-4 [&>*]:border-b sm:[&>*:nth-child(n+8)]:border-b-0 max-sm:[&>*:nth-child(n+9)]:border-b-0 sm:[&>*:not(:nth-child(4)):not(:nth-child(8)):not(:nth-child(10))]:border-r max-sm:[&>*:nth-child(1)]:border-r max-sm:[&>*:nth-child(3)]:border-r max-sm:[&>*:nth-child(6)]:border-r max-sm:[&>*:nth-child(9)]:border-r">
-        <Cell label="Crafted by">
+      <Row inner="grid grid-cols-2 sm:grid-cols-4">
+        <Cell label="Crafted by" className="border-r border-b">
           <FLink href={X}>@dhruxvsharma</FLink>
         </Cell>
-        <Cell label="Build">
-          <Tip content="See this commit on GitHub" className="w-fit">
-            <FLink href={`${REPO}/commit/${__BUILD__.commit}`}>{__BUILD__.commit}</FLink>
-          </Tip>
+        <Cell label="Built with" className="border-b sm:border-r">
+          <span>React 19</span>
+          <span>Tailwind CSS 4</span>
+          <span className="text-subtle">motion, clsx, tailwind-merge</span>
         </Cell>
-        <Cell label="Date">
-          <Tip content="When this page was built" className="w-fit">
-            <span>{__BUILD__.date}</span>
-          </Tip>
+        <Cell label="Works with" className="border-r border-b">
+          <span>Mouse and touch</span>
+          <span>Keyboard</span>
+          <span>Screen readers</span>
+          <span>Reduced motion</span>
         </Cell>
-        <Cell label="License">
-          <FLink href={`${REPO}/blob/main/LICENSE`}>MIT</FLink>
+        <Cell label="Feedback" className="border-b">
+          <FLink href={`${REPO}/issues`}>Open an issue</FLink>
+          <span className="font-sans text-[13px] text-subtle">
+            or ask on{" "}
+            <a href={X} {...away(X)} className="underline decoration-line underline-offset-4 transition-[text-decoration-color,color] duration-200 hover:text-foreground hover:decoration-[var(--ember)]">
+              X
+            </a>
+          </span>
         </Cell>
-        <Cell label="Stack" className="col-span-2">
-          {__BUILD__.stack.map((s) => (
-            <span key={s}>{s}</span>
-          ))}
-        </Cell>
-        <Cell label="Typeface">
-          <span>Instrument Sans</span>
-          <span>Fragment Mono</span>
-          <span>Caveat</span>
-        </Cell>
-        <Cell label="Icons">
-          <FLink href="https://pikaicons.com">Pikaicons</FLink>
-        </Cell>
-        <Cell label="Also by me" className="col-span-2">
+        <Cell label="Also by me" className="col-span-2 max-sm:border-b sm:border-r">
           <FLink href="https://tamper-seal-button.vercel.app">TamperSeal</FLink>
           <span className="font-sans text-[13px] text-subtle">A button sealed shut until you peel it.</span>
         </Cell>
-        <Cell label="Elsewhere">
+        <Cell label="Elsewhere" className="border-r">
           <Social href={X} icon={XComIcon}>
             X
           </Social>
@@ -1520,6 +1519,7 @@ function StarLink() {
     <Tip side="bottom" content="Star the repo on GitHub">
     <a
       href={REPO}
+      {...away(REPO)}
       className="group flex h-8 items-center gap-2 rounded-full border border-line bg-field pr-1 pl-3 text-[12.5px] font-medium text-muted transition-[color,border-color,box-shadow,scale] duration-200 hover:border-[color-mix(in_srgb,var(--foreground)_22%,transparent)] hover:text-foreground hover:shadow-[0_2px_8px_-3px_rgb(0_0_0/0.14)] active:scale-[0.97]"
     >
       <Icon icon={GithubIcon} size={14} />

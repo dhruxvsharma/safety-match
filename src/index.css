@@ -558,7 +558,7 @@ input[type="range"].burn:active::-moz-range-thumb {
 .app-icon .icon-flame,
 .app-icon .icon-flicker {
   transform-box: view-box;
-  transform-origin: 40px 31px;
+  transform-origin: 38px 35px;
 }
 .app-icon .icon-flame {
   transition: opacity 300ms cubic-bezier(0.16, 1, 0.3, 1), transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
