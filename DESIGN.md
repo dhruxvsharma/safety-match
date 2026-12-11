@@ -202,14 +202,14 @@ components:
 
 **Creative North Star: "The Specimen Sheet with One Lit Match"**
 
-The page is a single framed column of ruled cells, the way a component reference sheet or a technical drawing lays out its facts: ruled rails down both sides (a tick every 8px, the strip's own grid, a longer one every 64), hairlines running the full width of the window, bands of fine striker grit between sections, and every section a set of bordered cells under a 48px head that carries a short mono note. Hierarchy is carried by grey and weight inside one sans, never by colour or by size jumps. The button is presented like a specimen on a proof: printer's crop marks at its corners and dimension lines in mono. By day it sits in a pool of light on the paper; by night on a feathered patch of grit.
+The page is a single framed column of ruled cells, the way a component reference sheet or a technical drawing lays out its facts: ruled rails down both sides (a tick every 8px, the strip's own grid, a longer one every 64), hairlines running the full width of the window, bands of fine striker grit between sections, and every section a set of bordered cells under a 48px head that carries a short mono note. Hierarchy is carried by grey and weight inside one sans, never by colour or by size jumps. Nothing sits above the button; the margin notes say how to strike it. Below it, a burn gauge read like a fuse: a hairline ruled a tick a second (longer at the ends), feathered out over its outer 14% so it has no hard ends; while lit, an ember line burns back along it with a flickering spark at its end, following the match's real `--burn` and fading in from the left the same way, faster and hotter in the last two seconds. A mono readout either side: the state (unlit, burning beside a letter-sized flickering flame, deployed, went out) and the seconds, an estimate from the burn's own pace that never counts back up. The figure carries the seconds at 12px medium; the ~ and the unit sit back at 10px and half strength, and "to spare" is set in the sans. Press in time and the fuse stops where it was, turns to ink, says what you had to spare and fades; let it burn out and the spark goes up as a wisp of smoke. Readouts change with a 3px rise and a small blur. By day it sits in a pool of light on the paper; by night on a feathered patch of grit.
 
 Into that grey sheet comes exactly one colour, ember, the glow of a lit match. It appears only when something is alive: the status dot while a match burns, the fire icon in the facts grid, the caret, a text selection, and the warmth the pointer leaves on the large wordmark at the foot of the page. Everything else is ink on paper, in an ivory day theme and a near-black night theme that swap with a circular reveal from the toggle.
 
 Density is calm and even. Rows are 48px, gutters 20px (24px from 640px up), body text is 14px on a 22px line. Personality comes from small physical details rather than ornament: two handwritten margin notes with drawn arrows, a tally of spent matches counted in fives, an 8px-ruled bench for the playground, a signature in the colophon.
 
 **Key Characteristics:**
-- One 768px column framed by ruled rails, with full-bleed hairlines and 24px grit bands between sections.
+- One 768px column framed by ruled rails, with full-bleed hairlines and 40px grit bands between sections.
 - Sections are bordered cells under a 48px head whose anchor link appears on hover.
 - One colour, ember, reserved for live, lit and pointer-warmed states.
 - Instrument Sans for everything read, Fragment Mono for code, facts, measurements and the colophon, Caveat only for margin notes and the signature.
@@ -240,7 +240,8 @@ A warm grey sheet in two themes with a single ember accent and a small set of il
 - **Hero Patch** (`patch`): by day a near-white pool of light with no grain; by night the feathered striker patch, grain at 0.5.
 - **Fire Glow** (`fire`): the radial warmth over the stage while a match is lit or has fired.
 - **Bench Mat** (`mat`, `mat-rule`): the playground bench, ruled every 8px.
-- **Match stick, head, burnt head, flame, flame core** (`match-stick`, `match-head`, `match-head-burnt`, `flame`, `flame-core`): the header match mark and the spent matches of the tally.
+- **Match stick, head, burnt head, flame, flame core** (`match-stick`, `match-head`, `match-head-burnt`, `flame`, `flame-core`): the spent matches of the tally, and the app icon.
+- **App icon** (`src/assets/icon.svg`: the favicon, and inlined as the header logo): a 64-unit tile with a 15 radius. Ivory box (#fcf8f1 to #eee3d1) with fine paper grain; its brown striker strip across the bottom quarter with light grit and the scuff of a strike. The match is a squared pine stick with a lit face and a shaded face, grain lines and noise running its length, a pale cut end, and a soft shadow cast down-right on the box. Lit, firelight warms the wood near the head, char creeps 10 units down the stick with a faint ember line, and the head is charcoal with a bump-lit surface, a hot orange rim and a few embers on the side the flame wraps. The flame is three tongues (red-orange, amber, cream core) with a hooked tip and a blurred bloom behind it. Unlit (header only), the head is red paste and everything marked `icon-lit` fades out. At 16px it reads as a flame on a box, so nothing small carries meaning.
 
 ### Named Rules
 **The One Lit Match Rule.** Ember marks something live or warmed by the pointer, and nothing at rest. If the element would still be ember with nothing happening, it is the wrong colour.
@@ -280,9 +281,9 @@ A warm grey sheet in two themes with a single ember accent and a small set of il
 
 ## Layout
 
-One centred column, 768px wide (`max-w-[768px]`), with 1px `line` rails on both sides. Every row is a full-width block with a `line` hairline below, so the horizontal rules cross the whole window while the vertical rails stop at the column. Between sections sits a 24px band of striker grit. Over the rails runs a ruler (`.ruler`): 4px ticks every 8px and 8px ticks every 64px, hidden below 640px.
+One centred column, 768px wide (`max-w-[768px]`), with 1px `line` rails on both sides. Every row is a full-width block with a `line` hairline below, so the horizontal rules cross the whole window while the vertical rails stop at the column. Between sections sits a 40px band of striker grit. Over the rails runs a ruler (`.ruler`): 4px ticks every 8px and 8px ticks every 64px, hidden below 640px.
 
-The page reads top to bottom: sticky 48px header; the stage (320px, 340px from 640px) with the button on its grit patch; the title row with the live status pill; the spec list (two columns of mono key and value joined by dot leaders, the last line counting your strikes); then Install, Playground, How it works, API and Good to know, each a 48px section head followed by bordered cells; then the colophon footer and the wordmark.
+The page reads top to bottom: sticky 48px header; the stage (320px, 340px from 640px) with the button on its grit patch; the intro (a mono kicker and the live status pill, a 36–44px name, one sentence of what it is, then the install pill, Try it and Source); four stat cells (size, burn time, reset time, and your strikes with the match tally); then Install, Playground, How it works, API and Good to know, each a 48px section head followed by bordered cells; then the colophon footer and the wordmark.
 
 Cells: two columns from 640px (`sm`), one below; inner borders are drawn per cell so the grid reads as ruled paper. Gutters are 20px, 24px from 640px. Fixed rows are 48px (header, section heads, fact cells, playground controls, footer bar), the API column-head row 36px. The colophon is a four-column grid from 640px and two columns below, with Stack and Also by me spanning two. `scroll-padding-top` is 48px so anchored sections land under the header; smooth scrolling only without reduced motion.
 
@@ -308,24 +309,27 @@ Rectangular cells with square corners make the frame; rounding lives only on con
 ## Components
 
 ### Header and navigation
-Sticky, 48px, framed by the same rails. The match mark (20px tall, rotated 14°) lights with the hero and goes out with it. Section links are 13px subtle, ink on hover and when their section is in view (`aria-current`), hidden below 640px. On the right, 32px icon buttons for GitHub and the theme, split by a 16px hairline; the theme icon swaps in with a scale-and-blur (260ms) and the new theme spreads from the click point in a 520ms circular reveal.
+A floating bar the width of the column, 52px tall with a 16px radius, sticky 16px below the top edge. At rest it is a faint glass panel; scrolled, it firms up (86% field, a stronger border and a soft long shadow). The logo is the app icon at 32px, and its match catches (flame in, ember glow around the tile) while the match on the box above burns; on hover it tips 4° and grows a touch. Section links share one highlight that slides (300ms) to the section in view or the link under the pointer, and the section in view carries a 4px ember dot; the links hide below 768px. On the right, Star on GitHub (with the live star count once there is one) and the theme toggle. Along the bar's foot a fuse burns as you scroll, an ember line with a glowing spark at its tip.
 
 ### Section head
 48px row: headline at left with a 13px link icon that fades in on hover or focus; an optional control at right (segmented, Reset, a mono type name).
 
 ### Buttons
-- **Icon button:** 32px (header) or 28px (copy), 6px radius, subtle icon; hover fills `well` and steps to ink; copy presses to 95% and swaps to a check for 1.6s.
-- **Text button (Reset, Back to top):** 12.5px medium subtle, 6px radius, same hover; Reset disables to 40% when nothing changed and spins its icon a full turn.
+- **Icon button:** 36px (header) or 28px (copy), subtle icon; hover fills ink at 6–7% and steps to ink; presses to 90% and copy swaps to an ember check for 1.6s. The theme icon turns a little toward its next state on hover.
+- **Text button (Reset, Back to top):** 12.5px medium subtle, 6px radius, same hover, presses to 96–97%; Reset dims to 40% when nothing changed, its icon leans back 45° on hover and spins a full turn when used.
+- **Quiet links (Try it, Source):** the icon leans where the link goes: down for on the page, up and right for off the site.
+- **Hover rule:** everything pressable points, fills a little ink and gives a little on press. Read-only rows (API, notes) only brighten: the API row raises a 2px ember marker at its left edge, a note lifts its icon box and warms it to ember.
+- **Tooltips:** an inverted label (ink on background, 12px medium, 7px radius) that rises 3px in 160ms. It waits 450ms on hover, opens at once on keyboard focus, and the next one opens instantly for half a second after one closes. Never on touch, and only where the control doesn't say it in words: icon buttons, the logo, the install chip (which copies more than it shows), Reset, the tally, the build and date.
 - **Focus:** 1.5px ink outline, 2px offset, 4px radius, everywhere.
 
 ### Segmented control and tabs
-Track in `well`, 8px radius, 2px inset; options 24px tall, 12.5px medium; the active option is lifted on `segment` with the segment shadow. The package-manager tabs are mono 12px over a hairline, with a 1px ink underline that fades in under the active one.
+Track in `well`, 8px radius, 2px inset; options 24px tall, 12.5px medium; the active option is lifted on `segment` with the segment shadow. The package-manager tabs are mono 12px over a hairline, with a 1px ink underline that fades in under the active one, and half-grows in at 25% under the one you're over.
 
 ### Switch
-30 x 18px, fully round; off is ink at 14%, on is ink; a 14px knob in the background colour slides in 200ms.
+30 x 18px, fully round; off is ink at 14%, on is ink; a 14px knob in the background colour slides in 200ms and stretches to 17px while held. Its whole row's label toggles it.
 
 ### Inputs / Fields
-28px, `field` background, 1px `line`, 6px radius, 13px text. Focus darkens the border to ink at 40% and adds the 3px `well` halo; no outline ring. The range input takes the ink accent.
+28px, `field` background, 1px `line`, 6px radius, 13px text. Focus darkens the border to ink at 40% and adds the 3px `well` halo; no outline ring. The burn slider is drawn: a 3px track filled in ink to the value, a 16px knob on `segment` that grows slightly with a `well` halo on hover and gives on press.
 
 ### Command
 A `field` box, 8px radius, 1px `line`: a faint `$`, the command in mono 12px muted, truncated, and a copy button at the right.
@@ -345,7 +349,7 @@ A grid of cells, each a mono label over mono values: crafted by, build (short co
 ## Do's and Don'ts
 
 ### Do:
-- **Do** put every new section in the frame: a 48px section head, bordered cells inside the 768px rails, and a 24px grit band before the next section. How it works is a four-step track that follows the hero's state.
+- **Do** put every new section in the frame: a 48px section head, bordered cells inside the 768px rails, and a 40px grit band before the next section. Section heads are 56px; cells pad 32px from the rails. How it works is four cards, each with a small animated drawing of its step: left alone they play through in turn with a progress bar, strike the hero and they follow it. The API is one compact row per prop.
 - **Do** keep body text at 14px/22px Instrument Sans and set hierarchy with weight 600 and the subtle/muted greys.
 - **Do** set values, commands, props, measurements and build facts in Fragment Mono.
 - **Do** use Pikaicons at a 1.75 stroke, 12–15px, in `subtle`, stepping to ink on hover.

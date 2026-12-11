@@ -303,6 +303,20 @@ function Label({ text, mark }: { text: keyof typeof LETTERING; mark: React.React
   );
 }
 
+/**
+ * The room each small rule takes beside the print: the full rule beside the word, only its
+ * chevron while lit, and none behind a hint. The rules give way rather than the box growing.
+ */
+const RULE_ROOM = { word: 24, press: 5, hint: 0 } as const;
+/**
+ * The rules fade and step aside on their own time, but give up their room in step with the
+ * print's window, so the two always add up to no more than the box.
+ */
+const ruleMotion = (hint: boolean) => {
+  const fade = hint ? "200ms cubic-bezier(0.4, 0, 1, 1) 0ms" : "300ms cubic-bezier(0, 0, 0.2, 1) 100ms";
+  return `opacity ${fade}, translate ${fade}, width 300ms cubic-bezier(0.3, 0.7, 0.2, 1)`;
+};
+
 /** What the box says when something needs saying. Printed as briefly as a matchbox would. */
 const HINTS = {
   /** Pressed without a lit match. */
@@ -1064,6 +1078,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
     const wordRef = React.useRef<HTMLSpanElement | null>(null);
     const pressRef = React.useRef<HTMLSpanElement | null>(null);
     const windowRef = React.useRef<HTMLSpanElement | null>(null);
+    const sizerRef = React.useRef<HTMLSpanElement | null>(null);
     const chevronRefs = React.useRef<(HTMLSpanElement | null)[]>([]);
     // What the print is showing: the label, a hint, or the prompt to press once it's lit.
     // Pressed, the prompt stays put while the strip burns. Once it's gone the label turns
@@ -1587,6 +1602,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       }
       go("lit");
       nudgesRef.current = 0;
+      buttonRef.current?.style.setProperty("--burn", "0");
       // The print warms as the light comes up, then settles.
       if (!reduceMotion) {
         labelRef.current?.animate([{ color: "#ecdcbf" }, { color: "#ffcf8a", offset: 0.22 }, { color: "#ecdcbf" }], {
@@ -1828,6 +1844,38 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       timersRef.current.push(hintTimerRef.current);
     };
 
+    // One size through everything: the box is as wide as its longest line needs, whichever
+    // it's showing, so it never grows or shrinks as the print changes. Measured again once the
+    // fonts have loaded.
+    React.useLayoutEffect(() => {
+      const button = buttonRef.current;
+      const label = labelRef.current;
+      const word = wordRef.current;
+      const press = pressRef.current;
+      const sizer = sizerRef.current;
+      if (!button || !label || !word || !press || !sizer) return;
+      const fit = () => {
+        const style = getComputedStyle(button);
+        const gap = parseFloat(getComputedStyle(label).columnGap) || 0;
+        const pad = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
+        const hints = Math.max(0, ...Array.from(sizer.children, (line) => (line as HTMLElement).offsetWidth));
+        const need = Math.ceil(
+          pad +
+            2 * gap +
+            Math.max(word.offsetWidth + 2 * RULE_ROOM.word, press.offsetWidth + 2 * RULE_ROOM.press, hints + 2 * RULE_ROOM.hint),
+        );
+        // Only ever widen past the box's own minimum, never narrow it.
+        button.style.minWidth = "";
+        if (need > parseFloat(getComputedStyle(button).minWidth)) button.style.minWidth = `${need}px`;
+      };
+      fit();
+      let live = true;
+      document.fonts?.ready.then(() => live && fit());
+      return () => {
+        live = false;
+      };
+    }, [children]);
+
     // The print rolls like a band of type behind a window: what was showing rolls up and
     // away and the next comes up from below to settle in its place. Whole words, so it
     // always reads as print. A fresh hint over an old one rolls in again.
@@ -1842,6 +1890,20 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const frame = windowRef.current;
       if (frame && coming && before !== showing) {
         const trim = parseFloat(getComputedStyle(coming).marginRight) || 0;
+        // Turned back to the word out of sight, under a burnt strip: no one sees it, so it
+        // simply is the word again, all at once, with nothing easing to overrun the box.
+        if (showing === "word" && renewing) {
+          frame.style.transition = "none";
+          frame.style.width = "";
+          void frame.offsetWidth;
+          frame.style.transition = "";
+          return;
+        }
+        // From wherever it is now: a window at its natural width would jump, not ease.
+        if (!frame.style.width) {
+          frame.style.width = `${frame.offsetWidth}px`;
+          void frame.offsetWidth;
+        }
         frame.style.width = `${coming.offsetWidth + trim}px`;
         if (showing === "word") {
           const settled = window.setTimeout(() => {
@@ -1859,7 +1921,7 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
       const home = { translate: "0 0", opacity: 1 };
       if (before !== showing) leaving.animate([home, above], leave);
       coming.animate([below, home], { ...settle, delay: before === showing ? 0 : 90 });
-    }, [showing, hintShow, reduceMotion]);
+    }, [showing, hintShow, reduceMotion, renewing]);
 
     // Lit, the chevrons either side lean in at the words, slowly, like a held breath.
     // They keep it up for as long as they're showing, so pressing doesn't jolt them.
@@ -2154,6 +2216,8 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
         const tilt = 1.2 - 0.45 * Math.sin((s.angle * Math.PI) / 180);
         const spurt = reduceMotion ? 1 : 0.7 + 0.45 * (0.5 + 0.5 * Math.sin(now / 610 + s.woodSeed)) + 0.15 * Math.sin(now / 173);
         s.burn = clamp(s.burn + ((dt * 1000) / burnTime) * (s.burn < HEAD_SHARE ? 1 : spurt * tilt), 0, 1);
+        // How far it has burnt, 0 to 1, on the button as `--burn`, for anything that shows it.
+        buttonRef.current?.style.setProperty("--burn", s.burn.toFixed(4));
         if (s.burn >= 1) {
           burnOut();
         } else {
@@ -3550,9 +3614,10 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           <span
             aria-hidden
             className={cn(
-              "relative flex items-center gap-[5px] transition-[opacity,translate]",
-              hint ? "-translate-x-2 opacity-0 duration-200 ease-in" : "delay-100 duration-300 ease-out",
+              "relative flex shrink-0 items-center justify-end gap-[5px]",
+              hint && "-translate-x-2 opacity-0",
             )}
+            style={{ width: RULE_ROOM[hint ? "hint" : showing === "press" ? "press" : "word"], transition: renewing ? "none" : ruleMotion(hint) }}
           >
             <span
               className={cn(
@@ -3597,6 +3662,14 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
               {hintText}
             </span>
             {/* Lit: what to do next, in the label's own words where it has them. */}
+            {/* Every line the box can print, unseen, so it can make room for the longest. */}
+            <span ref={sizerRef} aria-hidden className="invisible absolute top-0 left-0 grid h-0 overflow-hidden whitespace-nowrap">
+              {[...new Set([HINTS.strike, ...HINTS.again, HINTS.fine, HINTS.blown, HINTS.burnt])].map((line) => (
+                <span key={line} className="-mr-[0.14em] w-max">
+                  {line}
+                </span>
+              ))}
+            </span>
             <span
               ref={pressRef}
               aria-hidden
@@ -3609,9 +3682,10 @@ export const SafetyMatch = React.forwardRef<HTMLButtonElement, SafetyMatchProps>
           <span
             aria-hidden
             className={cn(
-              "relative flex items-center gap-[5px] transition-[opacity,translate]",
-              hint ? "translate-x-2 opacity-0 duration-200 ease-in" : "delay-100 duration-300 ease-out",
+              "relative flex shrink-0 items-center justify-start gap-[5px]",
+              hint && "translate-x-2 opacity-0",
             )}
+            style={{ width: RULE_ROOM[hint ? "hint" : showing === "press" ? "press" : "word"], transition: renewing ? "none" : ruleMotion(hint) }}
           >
             <span
               className={cn(

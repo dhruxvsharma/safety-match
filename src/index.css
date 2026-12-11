@@ -112,7 +112,7 @@
 
 html {
   background: var(--background);
-  scroll-padding-top: 48px;
+  scroll-padding-top: 84px;
 }
 @media (prefers-reduced-motion: no-preference) {
   html {
@@ -207,6 +207,371 @@ a {
 @media (prefers-reduced-motion: reduce) {
   .flicker,
   [class*="animate-"] {
+    animation: none !important;
+  }
+}
+
+/* How it works: each step's drawing plays while it's the one showing, or under the pointer. */
+.hiw[data-on="true"] .hiw-approach,
+.hiw:hover .hiw-approach {
+  animation: hiw-approach 2.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.hiw[data-on="true"] .hiw-strike,
+.hiw:hover .hiw-strike {
+  animation: hiw-strike 1.4s cubic-bezier(0.5, 0, 0.3, 1) infinite;
+}
+.hiw-spark {
+  opacity: 0;
+}
+.hiw[data-on="true"] .hiw-spark,
+.hiw:hover .hiw-spark {
+  animation: hiw-spark 1.4s ease-out infinite;
+}
+.hiw-ring {
+  opacity: 0;
+}
+.hiw[data-on="true"] .hiw-ring,
+.hiw:hover .hiw-ring {
+  animation: hiw-ring 1.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.hiw[data-on="true"] .hiw-press,
+.hiw:hover .hiw-press {
+  animation: hiw-press 1.4s ease-in-out infinite;
+}
+.hiw-face-b {
+  opacity: 0;
+}
+.hiw[data-on="true"] .hiw-turn,
+.hiw:hover .hiw-turn {
+  animation: hiw-turn 2.8s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+.hiw[data-on="true"] .hiw-face-a,
+.hiw:hover .hiw-face-a {
+  animation: hiw-face-a 2.8s steps(1, end) infinite;
+}
+.hiw[data-on="true"] .hiw-face-b,
+.hiw:hover .hiw-face-b {
+  animation: hiw-face-b 2.8s steps(1, end) infinite;
+}
+.hiw .flicker {
+  animation-play-state: paused;
+}
+.hiw[data-on="true"] .flicker,
+.hiw:hover .flicker {
+  animation-play-state: running;
+}
+@keyframes hiw-approach {
+  0% {
+    translate: -22px 0;
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  45% {
+    translate: 0 0;
+  }
+  70% {
+    translate: -2px 0;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+@keyframes hiw-strike {
+  0%,
+  12% {
+    translate: 0 0;
+    opacity: 1;
+  }
+  48% {
+    translate: 64px 0;
+  }
+  70% {
+    translate: 64px 0;
+    opacity: 1;
+  }
+  88%,
+  100% {
+    translate: 64px 0;
+    opacity: 0;
+  }
+}
+@keyframes hiw-spark {
+  0%,
+  40% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  46% {
+    opacity: 1;
+    scale: 1.2;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    scale: 2;
+  }
+}
+@keyframes hiw-ring {
+  0% {
+    opacity: 0.9;
+    scale: 0.6;
+  }
+  70%,
+  100% {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+@keyframes hiw-press {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  8% {
+    translate: 0 1.2px;
+  }
+  20% {
+    translate: 0 0;
+  }
+}
+@keyframes hiw-turn {
+  0%,
+  22% {
+    scale: 1 1;
+  }
+  30% {
+    scale: 1 0.04;
+  }
+  38%,
+  62% {
+    scale: 1 1;
+  }
+  70% {
+    scale: 1 0.04;
+  }
+  78%,
+  100% {
+    scale: 1 1;
+  }
+}
+@keyframes hiw-face-a {
+  0% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes hiw-face-b {
+  0% {
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0;
+  }
+}
+@keyframes hiw-bar {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+    scale: 0.96;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hiw * {
+    animation: none !important;
+  }
+}
+
+/* The burn gauge: a fuse under the box. */
+@keyframes gauge-in {
+  from {
+    opacity: 0;
+    translate: 0 3px;
+    filter: blur(2px);
+  }
+}
+@keyframes gauge-flicker {
+  0%, 100% { scale: 1; opacity: 1; }
+  30% { scale: 0.82; opacity: 0.85; }
+  55% { scale: 1.12; opacity: 1; }
+  80% { scale: 0.92; opacity: 0.9; }
+}
+.gauge-rule {
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+/* The fuse fades in from the left the same way; its right end is the spark. */
+.gauge-feather {
+  mask-image: linear-gradient(90deg, transparent, #000 14%);
+}
+.gauge-bar {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--ember) 30%, transparent), var(--ember));
+  box-shadow: 0 0 6px color-mix(in srgb, var(--ember) 45%, transparent);
+  transition: opacity 700ms ease-out, box-shadow 300ms;
+}
+.gauge-ink {
+  opacity: 0;
+  transition: opacity 280ms ease-out;
+}
+.gauge-spark-dot {
+  background: #ffd29a;
+  box-shadow: 0 0 5px 2px color-mix(in srgb, var(--ember) 70%, transparent);
+  animation: gauge-flicker 0.7s ease-in-out infinite;
+  transition: opacity 500ms ease-out, scale 500ms cubic-bezier(0.16, 1, 0.3, 1), translate 900ms cubic-bezier(0.16, 1, 0.3, 1), background-color 500ms, box-shadow 500ms;
+}
+/* The last two seconds run hot. */
+.gauge[data-low="true"] .gauge-spark-dot {
+  animation-duration: 0.35s;
+  box-shadow: 0 0 7px 3px color-mix(in srgb, var(--ember) 80%, transparent);
+}
+/* Pressed in time: the fuse stops where it was and turns to ink, the spark flashes out. */
+.gauge[data-state="fired"] .gauge-ink {
+  opacity: 0.75;
+}
+.gauge[data-state="fired"] .gauge-bar {
+  box-shadow: none;
+  opacity: 0;
+  transition: opacity 800ms ease-out 1.5s, box-shadow 300ms;
+}
+.gauge[data-state="fired"] .gauge-spark-dot {
+  animation: none;
+  opacity: 0;
+  scale: 2.6;
+}
+/* Burnt out: the spark goes up as a wisp of smoke. */
+.gauge[data-state="out"] .gauge-spark-dot {
+  animation: none;
+  background: color-mix(in srgb, var(--foreground) 35%, transparent);
+  box-shadow: 0 0 6px 3px color-mix(in srgb, var(--foreground) 10%, transparent);
+  translate: -50% -14px;
+  scale: 1.6;
+  opacity: 0;
+  transition: opacity 1100ms ease-out 150ms, scale 1100ms ease-out, translate 1100ms cubic-bezier(0.2, 0.6, 0.3, 1), background-color 300ms, box-shadow 300ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gauge-spark-dot {
+    animation: none !important;
+  }
+  .gauge[data-state="out"] .gauge-spark-dot {
+    translate: -50% -50%;
+  }
+}
+
+/* Tooltips: a small inverted label that rises out of what it describes. */
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    translate: 0 var(--tip-from, 3px);
+    scale: 0.96;
+  }
+}
+.tip {
+  animation: tip-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tip[data-instant] {
+  animation-duration: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    animation: none;
+  }
+}
+
+/* Every pressable thing on the page points. */
+button:not(:disabled),
+[role="button"],
+label[for],
+input[type="range"] {
+  cursor: pointer;
+}
+
+/* The burn slider: a thin track and a round knob, in the page's own greys. */
+input[type="range"].burn {
+  appearance: none;
+  height: 18px;
+  background: transparent;
+}
+input[type="range"].burn::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9px;
+  background: linear-gradient(to right, var(--foreground) var(--fill), color-mix(in srgb, var(--foreground) 14%, transparent) var(--fill));
+}
+input[type="range"].burn::-moz-range-track {
+  height: 3px;
+  border-radius: 9px;
+  background: linear-gradient(to right, var(--foreground) var(--fill), color-mix(in srgb, var(--foreground) 14%, transparent) var(--fill));
+}
+input[type="range"].burn::-webkit-slider-thumb {
+  appearance: none;
+  margin-top: -6.5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--segment);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.2);
+  transition: scale 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms;
+}
+input[type="range"].burn::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--segment);
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.2);
+  transition: scale 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms;
+}
+input[type="range"].burn:hover::-webkit-slider-thumb {
+  scale: 1.12;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.2), 0 0 0 5px var(--well);
+}
+input[type="range"].burn:hover::-moz-range-thumb {
+  scale: 1.12;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.2), 0 0 0 5px var(--well);
+}
+input[type="range"].burn:active::-webkit-slider-thumb {
+  scale: 0.94;
+}
+input[type="range"].burn:active::-moz-range-thumb {
+  scale: 0.94;
+}
+
+/* The header's app icon: its match is lit only while the one on the box above is. */
+.app-icon .icon-lit {
+  transition: opacity 500ms ease-out;
+}
+.app-icon[data-lit="false"] .icon-lit {
+  opacity: 0 !important;
+}
+.app-icon .icon-flame,
+.app-icon .icon-flicker {
+  transform-box: view-box;
+  transform-origin: 40px 31px;
+}
+.app-icon .icon-flame {
+  transition: opacity 300ms cubic-bezier(0.16, 1, 0.3, 1), transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.app-icon[data-lit="false"] .icon-flame {
+  opacity: 0;
+  transform: scale(0.25);
+}
+.app-icon[data-lit="true"] .icon-flicker {
+  animation: flicker 0.9s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-icon .icon-flicker {
     animation: none !important;
   }
 }

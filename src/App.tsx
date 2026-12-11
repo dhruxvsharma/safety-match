@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
-import { flushSync } from "react-dom";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { createPortal, flushSync } from "react-dom";
 import { PikaIcon, type IconSvgElement } from "@pikaicons/react";
 import {
+  ArrowDownIcon,
   ArrowUpIcon,
   CheckTickCircleIcon,
   CopyIcon,
@@ -15,11 +16,14 @@ import {
   PencilScaleIcon,
   RefreshIcon,
   SpeakerOnIcon,
+  StarIcon,
+  StarSolidIcon,
   SunIcon,
   ThreeDObjectCubeIcon,
   XComIcon,
 } from "@pikaicons/core-free";
 import { SafetyMatch } from "@/components/safety-match";
+import iconSvg from "@/assets/icon.svg?raw";
 import { cn } from "@/lib/utils";
 
 const REPO = "https://github.com/dhruxvsharma/safety-match";
@@ -121,7 +125,7 @@ function Icon({ icon, size = 14, className }: { icon: IconSvgElement; size?: num
 /** An icon in a small square, the way facts are marked down the page. */
 function IconBox({ icon, className }: { icon: IconSvgElement; className?: string }) {
   return (
-    <span className={cn("grid size-7 shrink-0 place-items-center rounded-[7px] border border-line bg-field text-subtle transition-colors duration-300", className)}>
+    <span className={cn("grid size-7 shrink-0 place-items-center rounded-[7px] border border-line bg-field text-subtle transition-[color,border-color,translate,box-shadow] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]", className)}>
       <Icon icon={icon} size={14} />
     </span>
   );
@@ -129,24 +133,13 @@ function IconBox({ icon, className }: { icon: IconSvgElement; className?: string
 
 /* ------------------------------------------------------------ the matches */
 
-/** The page's mark: a match that catches when one is struck on the box, and goes out with it. */
-function MatchMark({ lit, className }: { lit: boolean; className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 14 34" className={cn("inline-block w-auto rotate-[14deg] overflow-visible", className)}>
-      <rect x="5.6" y="10" width="2.8" height="23" rx="0.9" className="fill-[#d6b58a] dark:fill-[#b3936a]" />
-      <rect x="5.6" y="10" width="1.1" height="23" rx="0.5" fill="#fff" opacity="0.3" />
-      <ellipse cx="7" cy="9.6" rx="2.9" ry="3.6" className={cn("transition-[fill] duration-700", lit ? "fill-[#3a1a12]" : "fill-[#9a3322]")} />
-      <g
-        style={{ transformOrigin: "7px 10px", opacity: lit ? 1 : 0, transform: lit ? "scale(1)" : "scale(0.2)" }}
-        className="transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-      >
-        <g className="flicker" style={{ transformOrigin: "7px 10px", animation: lit ? "flicker 0.9s ease-in-out infinite" : "none" }}>
-          <path d="M7 -4C9.9 .8 10.7 4.1 10.2 6.6 9.7 9 8.4 10.3 7 10.3S4.3 9 3.8 6.6C3.3 4.1 4.1 .8 7 -4Z" fill="#ff9a38" />
-          <path d="M7 1.2C8.6 3.7 8.9 5.6 8.6 7 8.3 8.4 7.7 9.2 7 9.2S5.7 8.4 5.4 7C5.1 5.6 5.4 3.7 7 1.2Z" fill="#fff0c4" />
-        </g>
-      </g>
-    </svg>
-  );
+/**
+ * The page's mark: the favicon itself, inlined so its match can catch when one is struck on the
+ * box above, and go out with it. The drawing marks what only shows while lit (`icon-lit`, and
+ * the flame); index.css hides those while `data-lit` is false.
+ */
+function AppIcon({ lit, className }: { lit: boolean; className?: string }) {
+  return <span aria-hidden data-lit={lit} className={cn("app-icon block [&>svg]:block [&>svg]:size-full", className)} dangerouslySetInnerHTML={{ __html: iconSvg }} />;
 }
 
 function Spent({ angle = 0, className }: { angle?: number; className?: string }) {
@@ -178,6 +171,89 @@ function Tally({ count }: { count: number }) {
   );
 }
 
+/* --------------------------------------------------------------- tooltips */
+
+/** After one tooltip closes, the next opens at once, so running along a row reads quickly. */
+let warmUntil = 0;
+
+/**
+ * A small inverted label over (or under) what it describes. It waits a beat on hover, opens at
+ * once for keyboard focus, and never shows on touch, where the thing itself should say enough.
+ */
+function Tip({ content, side = "top", children, className }: { content: ReactNode; side?: "top" | "bottom"; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  const timer = useRef<number | undefined>(undefined);
+  const [at, setAt] = useState<{ x: number; y: number; instant: boolean } | null>(null);
+  const id = useId();
+
+  const place = (instant: boolean) => {
+    const r = ref.current!.getBoundingClientRect();
+    setAt({ x: r.left + r.width / 2, y: side === "top" ? r.top - 8 : r.bottom + 8, instant });
+  };
+  const open = (delay: number) => {
+    window.clearTimeout(timer.current);
+    const warm = performance.now() < warmUntil;
+    if (warm || delay === 0) return place(warm);
+    timer.current = window.setTimeout(() => place(false), delay);
+  };
+  const close = () => {
+    window.clearTimeout(timer.current);
+    setAt((a) => {
+      if (a) warmUntil = performance.now() + 500;
+      return null;
+    });
+  };
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  // A fixed bubble would drift on scroll, so it simply goes.
+  useEffect(() => {
+    if (!at) return;
+    addEventListener("scroll", close, { passive: true, capture: true });
+    return () => removeEventListener("scroll", close, { capture: true });
+  }, [at]);
+  // Keep it on screen.
+  useLayoutEffect(() => {
+    const b = bubble.current;
+    if (!b || !at) return;
+    const half = b.offsetWidth / 2;
+    b.style.left = `${Math.min(innerWidth - 8 - half, Math.max(8 + half, at.x))}px`;
+  }, [at, content]);
+
+  return (
+    <span
+      ref={ref}
+      aria-describedby={at ? id : undefined}
+      onPointerEnter={(e) => e.pointerType === "mouse" && open(450)}
+      onPointerLeave={close}
+      onPointerDown={close}
+      onFocus={(e) => e.target.matches(":focus-visible") && open(0)}
+      onBlur={close}
+      className={cn("inline-flex", className)}
+    >
+      {children}
+      {at
+        ? createPortal(
+            <span
+              ref={bubble}
+              id={id}
+              role="tooltip"
+              data-instant={at.instant || undefined}
+              className={cn(
+                "tip pointer-events-none fixed z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-[7px] bg-foreground px-2 py-[5px] text-[12px] leading-[14px] font-medium whitespace-nowrap text-background shadow-[0_6px_16px_-6px_rgb(0_0_0/0.35)]",
+                side === "top" ? "-translate-y-full [--tip-from:3px]" : "[--tip-from:-3px]",
+              )}
+              style={{ left: at.x, top: at.y }}
+            >
+              {content}
+            </span>,
+            document.body,
+          )
+        : null}
+    </span>
+  );
+}
+
 /* ------------------------------------------------------------------ frame */
 
 /** A full-width row: hairline below, the column's rails on either side. */
@@ -190,24 +266,26 @@ function Row({ children, className, inner, label }: { children?: ReactNode; clas
 }
 
 /** The band between sections: a strip of striker grit. */
-const Band = () => <Row className="grit" inner="h-6" />;
+const Band = () => <Row className="grit" inner="h-10" />;
 
 function Section({ id, title, note, aside, children }: { id: string; title: string; note?: string; aside?: ReactNode; children: ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-title`}>
-      <Row inner="flex h-12 items-center justify-between gap-4 px-5 sm:px-6">
+      <Row inner="flex h-14 items-center justify-between gap-4 px-5 sm:px-8">
         <div className="group flex min-w-0 items-baseline gap-2.5">
           <h2 id={`${id}-title`} className="text-[15px] font-semibold tracking-[-0.02em]">
             {title}
           </h2>
           {note ? <span className="truncate font-mono text-[11.5px] text-subtle max-sm:hidden">{note}</span> : null}
-          <a
-            href={`#${id}`}
-            aria-label={`Link to ${title}`}
-            className="self-center text-faint opacity-0 transition-opacity group-hover:opacity-100 hover:text-subtle focus-visible:opacity-100"
-          >
-            <Icon icon={LinkSlantIcon} size={13} />
-          </a>
+          <Tip content="Link to this section" className="self-center">
+            <a
+              href={`#${id}`}
+              aria-label={`Link to ${title}`}
+              className="grid size-6 -translate-x-1 place-items-center rounded-md text-faint opacity-0 transition-[opacity,translate,color,background-color] duration-200 group-hover:translate-x-0 group-hover:opacity-100 hover:bg-well hover:text-foreground focus-visible:translate-x-0 focus-visible:opacity-100"
+            >
+              <Icon icon={LinkSlantIcon} size={13} />
+            </a>
+          </Tip>
         </div>
         {aside}
       </Row>
@@ -221,22 +299,24 @@ function Section({ id, title, note, aside, children }: { id: string; title: stri
 function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
   const [copied, copy] = useCopy();
   return (
-    <button
-      type="button"
-      onClick={() => copy(text)}
-      aria-label={copied ? "Copied" : label}
-      className="grid size-7 shrink-0 place-items-center rounded-md text-subtle transition-[color,background-color,scale] hover:bg-well hover:text-foreground active:scale-95"
-    >
-      <span key={String(copied)} className="grid animate-[swap-in_220ms_cubic-bezier(0.16,1,0.3,1)]">
-        <Icon icon={copied ? CheckTickCircleIcon : CopyIcon} size={14} className={copied ? "text-foreground" : ""} />
-      </span>
-    </button>
+    <Tip content={copied ? "Copied" : label}>
+      <button
+        type="button"
+        onClick={() => copy(text)}
+        aria-label={copied ? "Copied" : label}
+        className="grid size-7 shrink-0 place-items-center rounded-md text-subtle transition-[color,background-color,scale] duration-150 hover:bg-[color-mix(in_srgb,var(--foreground)_7%,transparent)] hover:text-foreground active:scale-90"
+      >
+        <span key={String(copied)} className="grid animate-[swap-in_220ms_cubic-bezier(0.16,1,0.3,1)]">
+          <Icon icon={copied ? CheckTickCircleIcon : CopyIcon} size={14} className={copied ? "text-ember" : ""} />
+        </span>
+      </button>
+    </Tip>
   );
 }
 
 function Command({ text }: { text: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-3 rounded-lg border border-line bg-field py-1 pr-1 pl-3">
+    <div className="flex min-w-0 items-center gap-3 rounded-lg border border-line bg-field py-1 pr-1 pl-3 transition-colors duration-200 hover:border-[color-mix(in_srgb,var(--foreground)_18%,transparent)]">
       <code className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted">
         <span className="text-faint select-none">$ </span>
         {text}
@@ -270,7 +350,7 @@ function Segmented<T extends string | number>({
             "h-6 rounded-[6px] px-2.5 text-[12.5px] font-medium transition-[color,background-color,box-shadow] duration-150",
             o.value === value
               ? "bg-[var(--segment)] text-foreground shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_0.5px_rgb(0_0_0/0.06)]"
-              : "text-subtle hover:text-foreground",
+              : "text-subtle hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] hover:text-foreground active:scale-[0.96]",
           )}
         >
           {o.label}
@@ -280,23 +360,27 @@ function Segmented<T extends string | number>({
   );
 }
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+/** A switch. Its knob stretches while you hold it, the way a real one gives under a thumb. */
+function Switch({ id, checked, onChange, label }: { id?: string; checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button
+      id={id}
       type="button"
       role="switch"
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative h-[18px] w-[30px] rounded-full transition-colors duration-200",
-        checked ? "bg-foreground" : "bg-[color-mix(in_srgb,var(--foreground)_14%,transparent)]",
+        "group/sw relative h-[18px] w-[30px] shrink-0 rounded-full transition-colors duration-200",
+        checked
+          ? "bg-foreground hover:bg-[color-mix(in_srgb,var(--foreground)_86%,transparent)]"
+          : "bg-[color-mix(in_srgb,var(--foreground)_14%,transparent)] hover:bg-[color-mix(in_srgb,var(--foreground)_22%,transparent)]",
       )}
     >
       <span
         className={cn(
-          "absolute top-[2px] size-[14px] rounded-full bg-background shadow-[0_1px_2px_rgb(0_0_0/0.18)] transition-[left] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]",
-          checked ? "left-[14px]" : "left-[2px]",
+          "absolute top-[2px] h-[14px] w-[14px] rounded-full bg-background shadow-[0_1px_2px_rgb(0_0_0/0.18)] transition-[left,width] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-active/sw:w-[17px]",
+          checked ? "left-[14px] group-active/sw:left-[11px]" : "left-[2px]",
         )}
       />
     </button>
@@ -326,56 +410,147 @@ const LINE: Record<Status, string> = {
   out: "Went out. Strike another",
 };
 
-/** A measure drawn beside the box, the way a drawing gives its sizes. */
-function Dimension({ axis, length, label }: { axis: "x" | "y"; length: number; label: string }) {
-  const x = axis === "x";
+/** Seconds, set quietly: the figure carries it, the ~ and the unit sit back. */
+function Secs({ n, approx, after }: { n: number; approx?: boolean; after?: string }) {
   return (
-    <div
-      aria-hidden
-      className={cn("pointer-events-none absolute flex items-center text-faint", x ? "-top-10 left-0 h-[7px]" : "top-0 -left-10 w-[7px] flex-col")}
-      style={x ? { width: length } : { height: length }}
-    >
-      <span className={cn("shrink-0 bg-current", x ? "h-full w-px" : "h-px w-full")} />
-      <span className={cn("flex-1 bg-current opacity-70", x ? "h-px" : "w-px")} />
-      <span className={cn("font-mono text-[10px] leading-none text-subtle", x ? "px-1.5" : "rotate-180 py-1.5 [writing-mode:vertical-rl]")}>{label}</span>
-      <span className={cn("flex-1 bg-current opacity-70", x ? "h-px" : "w-px")} />
-      <span className={cn("shrink-0 bg-current", x ? "h-full w-px" : "h-px w-full")} />
-    </div>
+    <span className="inline-flex items-baseline">
+      {approx ? <span className="mr-[3px] text-[10px] opacity-45">~</span> : null}
+      <span className="text-[12px] font-medium tracking-[-0.02em]">{n.toFixed(1)}</span>
+      <span className="ml-[2px] text-[10px] opacity-55">s</span>
+      {after ? <span className="ml-1.5 font-sans text-[11.5px] opacity-70">{after}</span> : null}
+    </span>
+  );
+}
+
+/** A flame the size of a letter, beside "burning", that flickers like the real one. */
+function TinyFlame() {
+  return (
+    <svg aria-hidden viewBox="0 0 10 13" className="h-[9px] w-[7px] shrink-0 self-baseline overflow-visible">
+      <g className="flicker" style={{ transformOrigin: "5px 12px", transformBox: "view-box", animation: "flicker 0.9s ease-in-out infinite" }}>
+        <path d="M5 12.6C2.2 12.6.7 10.6 1.2 8.2 1.6 6.4 3.1 5.6 3.6 3.6 4.9 4.6 5.2 5.8 5 6.9 6 6 6.9 4.9 7 3.1 8.8 4.7 9.6 6.7 9.2 8.6 8.8 10.9 7.1 12.6 5 12.6Z" fill="var(--ember)" />
+        <path d="M5 12C3.6 12 2.9 11 3.1 9.9 3.3 9 4 8.6 4.3 7.6 4.9 8.1 5.1 8.7 5 9.3 5.6 8.8 6 8.3 6.1 7.4 7 8.3 7.4 9.2 7.2 10.2 7 11.3 6.1 12 5 12Z" fill="#ffd9a0" />
+      </g>
+    </svg>
   );
 }
 
 /**
- * Printer's crop marks at the box's four corners, standing off it a little, the way a specimen
- * is marked on a proof.
+ * Under the box, how long the match has left, read like a fuse: a hairline ruled in seconds, an
+ * ember line that burns back along it with a spark at the burning end, and a readout on either
+ * side. It follows the match itself (the button's `--burn`), which burns in spurts and faster
+ * head-down, so the seconds are an estimate from how fast it's going. Press in time and the fuse
+ * stops where it was, turns to ink and tells you what you had to spare; leave it and the spark
+ * goes up as a wisp of smoke.
  */
-function CropMarks() {
-  const corner = "absolute size-[18px] border-[color:var(--faint)]";
+function BurnGauge({ status, litAt, burn, source }: { status: Status; litAt: number | null; burn: number; source: RefObject<HTMLButtonElement | null> }) {
+  const lit = status === "lit";
+  const seconds = burn / 1000;
+  const bar = useRef<HTMLSpanElement>(null);
+  const spark = useRef<HTMLSpanElement>(null);
+  // Tenths of a second left, re-rendered only when the digit changes.
+  const [tenths, setTenths] = useState(seconds * 10);
+  const [spare, setSpare] = useState(0);
+
+  useEffect(() => {
+    if (!lit) return;
+    let frame = 0;
+    let lastP = 0;
+    let lastT = performance.now();
+    let rate = 1 / burn; // of the match, per ms; starts at the stated pace and learns
+    let shown = Infinity; // a countdown never counts back up
+    const read = () => {
+      const p = Math.min(1, Number(source.current?.style.getPropertyValue("--burn")) || 0);
+      const t = performance.now();
+      if (p > lastP && t > lastT) {
+        rate += ((p - lastP) / (t - lastT) - rate) * Math.min(1, (t - lastT) / 1800);
+        lastP = p;
+        lastT = t;
+      }
+      bar.current?.style.setProperty("scale", `${1 - p} 1`);
+      spark.current?.style.setProperty("left", `${(1 - p) * 100}%`);
+      shown = Math.min(shown, Math.max(0, Math.round((1 - p) / rate / 100)));
+      setTenths(shown);
+      frame = requestAnimationFrame(read);
+    };
+    read();
+    return () => cancelAnimationFrame(frame);
+  }, [lit, litAt, burn, source]);
+
+  useEffect(() => {
+    if (status === "fired") setSpare(tenths);
+    if (status === "ready") setTenths(seconds * 10);
+    // Only the change of state matters here, not each tick.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+
+  const low = lit && tenths <= 20;
+  const word: Record<Status, string> = { ready: "unlit", lit: "burning", fired: "deployed", out: "went out" };
+  const value: Record<Status, ReactNode> = {
+    ready: <Secs n={seconds} approx />,
+    lit: <Secs n={tenths / 10} approx />,
+    fired: <Secs n={spare / 10} approx after="to spare" />,
+    out: <Secs n={0} />,
+  };
+
   return (
-    <div aria-hidden className="pointer-events-none absolute -inset-[26px]">
-      <span className={cn(corner, "top-0 left-0")}>
-        <span className="absolute top-[26px] left-0 h-px w-[18px] bg-current" />
-        <span className="absolute top-0 left-[26px] h-[18px] w-px bg-current" />
-      </span>
-      <span className={cn(corner, "top-0 right-0")}>
-        <span className="absolute top-[26px] right-0 h-px w-[18px] bg-current" />
-        <span className="absolute top-0 right-[26px] h-[18px] w-px bg-current" />
-      </span>
-      <span className={cn(corner, "bottom-0 left-0")}>
-        <span className="absolute bottom-[26px] left-0 h-px w-[18px] bg-current" />
-        <span className="absolute bottom-0 left-[26px] h-[18px] w-px bg-current" />
-      </span>
-      <span className={cn(corner, "right-0 bottom-0")}>
-        <span className="absolute right-0 bottom-[26px] h-px w-[18px] bg-current" />
-        <span className="absolute right-[26px] bottom-0 h-[18px] w-px bg-current" />
-      </span>
+    <div aria-hidden data-state={status} data-low={low} className="gauge pointer-events-none absolute inset-x-0 top-[calc(100%+24px)]">
+      <div className="relative h-[9px]">
+        {/* The rule: a hairline, a tick each second, feathered out at either end */}
+        <span className="gauge-rule absolute inset-0">
+          <span className="absolute inset-x-0 top-[2px] h-px bg-line" />
+          {Array.from({ length: seconds + 1 }, (_, i) => (
+            <span
+              key={i}
+              className={cn("absolute top-[3px] w-px -translate-x-1/2 bg-line", i === 0 || i === seconds ? "h-[5px]" : "h-[3px]")}
+              style={{ left: `${(i / seconds) * 100}%` }}
+            />
+          ))}
+        </span>
+        {/* The fuse, from this strike */}
+        {litAt !== null && status !== "ready" ? (
+          <span key={litAt}>
+            <span className="gauge-feather absolute inset-0">
+              <span ref={bar} className="gauge-bar absolute inset-x-0 top-[1.5px] h-[2px] origin-left rounded-full">
+                <span className="gauge-ink absolute inset-0 rounded-full bg-foreground" />
+              </span>
+            </span>
+            <span ref={spark} className="absolute top-[2.5px] left-full">
+              <span className="gauge-spark-dot block size-[5px] -translate-1/2 rounded-full" />
+            </span>
+          </span>
+        ) : null}
+      </div>
+      <div className="mt-2 flex items-baseline justify-between font-mono text-[11px] tabular-nums">
+        <span key={status} className={cn("flex items-baseline gap-[5px] animate-[gauge-in_320ms_cubic-bezier(0.16,1,0.3,1)]", lit ? "text-ember" : status === "fired" ? "text-foreground" : "text-subtle")}>
+          {lit ? <TinyFlame /> : null}
+          {word[status]}
+        </span>
+        <span
+          key={`${status}-v`}
+          className={cn(
+            "animate-[gauge-in_320ms_cubic-bezier(0.16,1,0.3,1)] transition-colors duration-300",
+            low ? "text-[color-mix(in_srgb,var(--ember)_55%,#d8261a)]" : lit ? "text-ember" : status === "fired" ? "text-muted" : "text-subtle",
+          )}
+        >
+          {value[status]}
+        </span>
+      </div>
     </div>
   );
 }
 
 function Stage({ status, report }: { status: Status; report: (s: Status) => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  // When this strike caught, known on the very render it does, so the fuse starts with it.
+  const [litAt, setLitAt] = useState<number | null>(null);
+  const [seen, setSeen] = useState(status);
+  if (status !== seen) {
+    setSeen(status);
+    if (status === "lit") setLitAt(performance.now());
+  }
   const warm = status === "lit" || status === "fired";
   return (
-    <Row label="Safety Match, live" inner="relative grid h-[320px] place-items-center overflow-hidden sm:h-[344px]">
+    <Row label="Safety Match, live" inner="relative grid h-[360px] place-items-center overflow-hidden sm:h-[420px]">
       {/* The sand: a patch of fine grit, like a striker strip, feathered into the page. */}
       <div
         aria-hidden
@@ -412,10 +587,8 @@ function Stage({ status, report }: { status: Status; report: (s: Status) => void
       </Note>
 
       <div className="relative text-faint">
-        <CropMarks />
-        <Dimension axis="x" length={256} label="256" />
-        <Dimension axis="y" length={48} label="48" />
-        <SafetyMatch onStrike={() => report("lit")} onBurnOut={() => report("out")} onClick={() => report("fired")}>
+        <BurnGauge status={status} litAt={litAt} burn={8000} source={button} />
+        <SafetyMatch ref={button} onStrike={() => report("lit")} onBurnOut={() => report("out")} onClick={() => report("fired")}>
           Deploy
         </SafetyMatch>
       </div>
@@ -423,61 +596,115 @@ function Stage({ status, report }: { status: Status; report: (s: Status) => void
   );
 }
 
-function Title({ status }: { status: Status }) {
+/** The install line as a small pill. Copies the shadcn command. */
+function InstallChip() {
+  const [copied, copy] = useCopy();
   return (
-    <Row inner="flex flex-col gap-4 px-5 py-6 sm:flex-row sm:items-end sm:justify-between sm:px-6">
-      <div>
-        <h1 className="text-[28px] leading-none font-semibold tracking-[-0.04em]">Safety Match</h1>
-        <p className="mt-2.5 text-muted">A React button you have to strike before it works.</p>
-      </div>
-      <p
-        aria-live="polite"
-        className="flex h-7 shrink-0 items-center gap-2 self-start rounded-full border border-line bg-field pr-3 pl-2.5 text-[12.5px] font-medium sm:self-auto"
-      >
-        <span
-          className={cn(
-            "size-[7px] rounded-full transition-colors duration-300",
-            status === "lit" ? "animate-[pulse-ember_1.4s_ease-in-out_infinite] bg-ember" : status === "fired" ? "bg-foreground" : "bg-faint",
-          )}
-        />
-        {LINE[status]}
-      </p>
-    </Row>
+    <Tip content={copied ? "Copied to clipboard" : "Copies the full command, registry URL and all"}>
+    <button
+      type="button"
+      onClick={() => copy(`npx shadcn@latest add ${REGISTRY}`)}
+      className="group flex h-9 items-center gap-2.5 rounded-full border border-line bg-field pr-2 pl-4 font-mono text-[12px] text-muted shadow-[0_1px_2px_rgb(0_0_0/0.03)] transition-[border-color,color,box-shadow,scale] duration-200 hover:border-[color-mix(in_srgb,var(--foreground)_24%,transparent)] hover:text-foreground hover:shadow-[0_2px_8px_-3px_rgb(0_0_0/0.12)] active:scale-[0.98]"
+    >
+      <span>
+        <span className="text-subtle">$ </span>npx shadcn add safety-match
+      </span>
+      <span key={String(copied)} className="grid size-6 animate-[swap-in_220ms_cubic-bezier(0.16,1,0.3,1)] place-items-center rounded-full">
+        <Icon icon={copied ? CheckTickCircleIcon : CopyIcon} size={13} className={copied ? "text-ember" : "text-subtle transition-colors group-hover:text-foreground"} />
+      </span>
+      <span className="sr-only">{copied ? "Copied" : "Copy the install command"}</span>
+    </button>
+    </Tip>
   );
 }
 
-/** The small print on the box: what it is, set with dot leaders. One line counts your strikes. */
-function Spec({ struck, lit }: { struck: number; lit: boolean }) {
-  const rows: [string, ReactNode][] = [
-    ["Size", "256 × 48"],
-    ["Burns for", "8 s, then goes out"],
-    ["Ships as", "one file, shadcn registry"],
-    ["Sound", "Web Audio, made as it plays"],
-    ["Built with", "React 19 · Tailwind v4"],
-    [
-      "Struck here",
-      struck === 0 ? (
-        <span className="text-subtle">none yet</span>
-      ) : (
-        <span className="flex items-center gap-2.5">
+/** A quiet link. Its icon leans the way it takes you: down the page, or out to another site. */
+function Pill({ href, icon, out, children }: { href: string; icon: IconSvgElement; out?: boolean; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      className="group inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-muted transition-[color,background-color,scale] duration-200 hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground active:scale-[0.97]"
+    >
+      {children}
+      <Icon
+        icon={icon}
+        size={13}
+        className={cn(
+          "text-subtle transition-[translate,color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:text-foreground",
+          out ? "group-hover:translate-x-px group-hover:-translate-y-px" : "group-hover:translate-y-0.5",
+        )}
+      />
+    </a>
+  );
+}
+
+/** The name, what it is in a sentence, the way in, and the four numbers that matter. */
+function Intro({ status, struck }: { status: Status; struck: number }) {
+  const lit = status === "lit";
+  const stats: { label: string; value: ReactNode; note: ReactNode; live?: boolean }[] = [
+    { label: "Size", value: "256 × 48", note: "px, at the least" },
+    { label: "Burns for", value: "~8 s", note: "faster held head-down" },
+    { label: "Ready again", value: "~3 s", note: "after it turns over" },
+    {
+      label: "Struck here",
+      live: true,
+      value: (
+        <span className="flex items-center gap-3">
           <span className="tabular-nums">{struck}</span>
-          <Tally count={struck} />
+          {struck > 0 ? (
+            <Tip content={struck > 15 ? `${struck} struck; the tally keeps fifteen` : `${struck} spent ${struck === 1 ? "match" : "matches"}, in fives`}>
+              <Tally count={struck} />
+            </Tip>
+          ) : null}
         </span>
       ),
-    ],
+      note: struck === 0 ? "go on, strike one" : "on this visit",
+    },
   ];
   return (
-    <Row label="Specification" inner="px-5 py-3 sm:px-6">
-      <dl className="grid gap-x-12 sm:grid-cols-2">
-        {rows.map(([k, v], i) => (
-          <div key={k} className="flex h-9 items-center gap-3 font-mono text-[12.5px]">
-            <dt className={cn("shrink-0 transition-colors duration-300", i === rows.length - 1 && lit ? "text-ember" : "text-subtle")}>{k}</dt>
-            <span aria-hidden className="h-[2px] min-w-4 flex-1 translate-y-[3px] bg-[radial-gradient(circle,var(--faint)_0.8px,transparent_1.1px)] bg-[length:6px_2px] bg-repeat-x" />
-            <dd className="shrink-0">{v}</dd>
+    <>
+      <Row inner="px-5 pt-11 pb-10 sm:px-8 sm:pt-14 sm:pb-12">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="font-mono text-[11.5px] text-subtle">React · Tailwind CSS · one file</p>
+          <p
+            aria-live="polite"
+            className="flex h-7 items-center gap-2 rounded-full border border-line bg-field pr-3 pl-2.5 text-[12.5px] font-medium"
+          >
+            <span
+              className={cn(
+                "size-[7px] rounded-full transition-colors duration-300",
+                lit ? "animate-[pulse-ember_1.4s_ease-in-out_infinite] bg-ember" : status === "fired" ? "bg-foreground" : "bg-faint",
+              )}
+            />
+            {LINE[status]}
+          </p>
+        </div>
+        <h1 className="mt-6 text-[36px] leading-none font-semibold tracking-[-0.045em] sm:text-[44px]">Safety Match</h1>
+        <p className="mt-4 max-w-[540px] text-[15px] leading-[24px] text-muted">
+          A button you have to strike before it works. Drag a match across the strip to light it, then press while it burns. Leave it too long and it goes out.
+        </p>
+        <div className="mt-7 flex flex-wrap items-center gap-1.5">
+          <InstallChip />
+          <Pill href="#playground" icon={ArrowDownIcon}>
+            Try it
+          </Pill>
+          <Pill href={REPO} icon={ExternalLinkSquareIcon} out>
+            Source
+          </Pill>
+        </div>
+      </Row>
+      <Row label="At a glance" inner="grid grid-cols-2 sm:grid-cols-4 [&>*]:border-line max-sm:[&>*:nth-child(-n+2)]:border-b [&>*:nth-child(odd)]:border-r sm:[&>*:nth-child(2)]:border-r">
+        {stats.map((s) => (
+          <div key={s.label} className="px-5 py-6 sm:px-8">
+            <p className={cn("font-mono text-[10.5px] tracking-[0.07em] uppercase transition-colors duration-300", s.live && lit ? "text-ember" : "text-subtle")}>
+              {s.label}
+            </p>
+            <div className="mt-3 flex h-7 items-center text-[24px] leading-none font-semibold tracking-[-0.035em]">{s.value}</div>
+            <p className="mt-2 text-[12.5px] text-subtle">{s.note}</p>
           </div>
         ))}
-      </dl>
-    </Row>
+      </Row>
+    </>
   );
 }
 
@@ -508,7 +735,7 @@ function Install() {
         />
       }
     >
-      <Row inner="px-5 pt-3 pb-5 sm:px-6">
+      <Row inner="px-5 pt-4 pb-7 sm:px-8">
         <div className="mb-3 flex items-center gap-1 border-b border-line" role="radiogroup" aria-label="Package manager">
           {MANAGERS.map((m) => (
             <button
@@ -517,10 +744,15 @@ function Install() {
               role="radio"
               aria-checked={pm === m}
               onClick={() => setPm(m)}
-              className={cn("relative h-8 px-2 font-mono text-[12px] transition-colors", pm === m ? "text-foreground" : "text-subtle hover:text-foreground")}
+              className={cn("group relative h-8 px-2 font-mono text-[12px] transition-colors", pm === m ? "text-foreground" : "text-subtle hover:text-foreground")}
             >
               {m}
-              <span className={cn("absolute inset-x-1.5 -bottom-px h-px bg-foreground transition-opacity duration-200", pm === m ? "opacity-100" : "opacity-0")} />
+              <span
+                className={cn(
+                  "absolute inset-x-1.5 -bottom-px h-px bg-foreground transition-[opacity,scale] duration-200",
+                  pm === m ? "opacity-100" : "scale-x-50 opacity-0 group-hover:scale-x-100 group-hover:opacity-25",
+                )}
+              />
             </button>
           ))}
         </div>
@@ -543,10 +775,10 @@ function Install() {
                 Copy{" "}
                 <a
                   href={`${REPO}/blob/main/src/components/safety-match.tsx`}
-                  className="inline-flex items-center gap-1 font-mono text-[12.5px] underline decoration-line underline-offset-4 hover:decoration-current"
+                  className="group inline-flex items-center gap-1 font-mono text-[12.5px] underline decoration-line underline-offset-4 transition-[text-decoration-color] hover:decoration-current"
                 >
                   safety-match.tsx
-                  <Icon icon={ExternalLinkSquareIcon} size={12} className="text-subtle" />
+                  <Icon icon={ExternalLinkSquareIcon} size={12} className="text-subtle transition-[translate,color] duration-300 group-hover:translate-x-px group-hover:-translate-y-px group-hover:text-foreground" />
                 </a>{" "}
                 into <span className="font-mono text-[12.5px] text-muted">components/</span>
               </span>
@@ -573,29 +805,58 @@ const WIDTHS = [
   { value: 384, label: "384", className: "w-96" },
 ] as const;
 type Width = (typeof WIDTHS)[number]["value"];
+type Surface = "grid" | "dots" | "plain";
 type Logged = { id: number; name: "onStrike" | "onBurnOut" | "onClick"; at: number };
-const DEFAULTS = { label: "Deploy", burn: 8, width: 256 as Width, sound: true, disabled: false };
+const PRESETS = ["Deploy", "Delete repo", "Send", "Merge", "Launch"];
+const DEFAULTS = {
+  label: "Deploy",
+  burn: 8,
+  width: 256 as Width,
+  sound: true,
+  disabled: false,
+  surface: "grid" as Surface,
+  toast: true,
+  log: true,
+};
+
+/** The bench's surface: a mat ruled at the strip's own 8px, a dot grid, or nothing at all. */
+const SURFACE: Record<Surface, CSSProperties> = {
+  grid: {
+    backgroundImage: "linear-gradient(var(--mat-rule) 1px, transparent 1px), linear-gradient(90deg, var(--mat-rule) 1px, transparent 1px)",
+    backgroundSize: "8px 8px",
+    backgroundPosition: "center",
+  },
+  dots: {
+    backgroundImage: "radial-gradient(circle, color-mix(in srgb, var(--foreground) 16%, transparent) 0.9px, transparent 1.2px)",
+    backgroundSize: "16px 16px",
+    backgroundPosition: "center",
+  },
+  plain: {},
+};
 
 function Measure({ width }: { width: number }) {
   const ticks = Math.floor(width / 8);
   return (
-    <div aria-hidden className="mt-3 text-faint" style={{ width }}>
+    <div aria-hidden className="mt-4 text-faint" style={{ width }}>
       <svg width={width} height={6} className="block overflow-visible">
         {Array.from({ length: ticks + 1 }, (_, i) => (
           <line key={i} x1={i * 8 + 0.5} x2={i * 8 + 0.5} y1={0} y2={i % 4 === 0 ? 6 : 3} stroke="currentColor" strokeOpacity={i % 4 === 0 ? 1 : 0.6} />
         ))}
       </svg>
-      <span className="mt-1 block text-center font-mono text-[10px] text-subtle">{width}px</span>
+      <span className="mt-1.5 block text-center font-mono text-[10px] text-subtle">{width}px</span>
     </div>
   );
 }
 
-function Control({ label, htmlFor, value, children }: { label: string; htmlFor?: string; value?: ReactNode; children: ReactNode }) {
+function Control({ label, hint, htmlFor, value, children }: { label: string; hint?: string; htmlFor?: string; value?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex h-12 items-center justify-between gap-3 border-line px-5 sm:px-6">
-      <label htmlFor={htmlFor} className="text-[13px] text-subtle">
-        {label}
-        {value !== undefined ? <span className="ml-1.5 font-mono text-[12px] text-foreground tabular-nums">{value}</span> : null}
+    <div className="flex min-h-16 items-center justify-between gap-4 border-line px-5 py-3 sm:px-8">
+      <label htmlFor={htmlFor} className="min-w-0">
+        <span className="block text-[13px] font-medium">
+          {label}
+          {value !== undefined ? <span className="ml-1.5 font-mono text-[12px] font-normal text-muted tabular-nums">{value}</span> : null}
+        </span>
+        {hint ? <span className="mt-0.5 block text-[12px] text-subtle">{hint}</span> : null}
       </label>
       {children}
     </div>
@@ -608,46 +869,71 @@ function Playground({ dark }: { dark: boolean }) {
   const [width, setWidth] = useState<Width>(DEFAULTS.width);
   const [sound, setSound] = useState(DEFAULTS.sound);
   const [disabled, setDisabled] = useState(DEFAULTS.disabled);
+  const [surface, setSurface] = useState<Surface>(DEFAULTS.surface);
+  const [toastOn, setToastOn] = useState(DEFAULTS.toast);
+  const [logOn, setLogOn] = useState(DEFAULTS.log);
   const [box, setBox] = useState<"light" | "dark" | null>(null);
   const [log, setLog] = useState<Logged[]>([]);
+  const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [spin, setSpin] = useState(0);
   const start = useRef(performance.now());
   const next = useRef(0);
+  const toastTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(toastTimer.current), []);
   const wide = useMedia("(min-width: 480px)");
   useEffect(() => {
     if (!wide && width === 384) setWidth(320);
   }, [wide, width]);
 
   const tone = box ?? (dark ? "dark" : "light");
+  const text = label.trim() || "Light";
   const note = (name: Logged["name"]) =>
-    setLog((l) => [{ id: next.current++, name, at: (performance.now() - start.current) / 1000 }, ...l].slice(0, 3));
+    setLog((l) => [{ id: next.current++, name, at: (performance.now() - start.current) / 1000 }, ...l].slice(0, 4));
+  const fired = () => {
+    note("onClick");
+    if (!toastOn) return;
+    setToast({ id: next.current++, text });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  };
   const changed =
     label !== DEFAULTS.label ||
     burn !== DEFAULTS.burn ||
     width !== DEFAULTS.width ||
     sound !== DEFAULTS.sound ||
     disabled !== DEFAULTS.disabled ||
+    surface !== DEFAULTS.surface ||
+    toastOn !== DEFAULTS.toast ||
+    logOn !== DEFAULTS.log ||
     box !== null ||
     log.length > 0;
   const reset = () => {
+    if (!changed) return;
     setLabel(DEFAULTS.label);
     setBurn(DEFAULTS.burn);
     setWidth(DEFAULTS.width);
     setSound(DEFAULTS.sound);
     setDisabled(DEFAULTS.disabled);
+    setSurface(DEFAULTS.surface);
+    setToastOn(DEFAULTS.toast);
+    setLogOn(DEFAULTS.log);
     setBox(null);
     setLog([]);
+    setToast(null);
     setSpin((s) => s + 1);
   };
 
-  const text = label.trim() || "Light";
   const widthClass = WIDTHS.find((w) => w.value === width)!.className;
   const props: [string, string][] = [];
   if (burn !== 8) props.push(["burnTime", `{${burn * 1000}}`]);
   if (!sound) props.push(["sound", "{false}"]);
   if (disabled) props.push(["disabled", ""]);
   if (widthClass) props.push(["className", `"${widthClass}"`]);
-  props.push(["onClick", "{() => deploy()}"]);
+  if (logOn) {
+    props.push(["onStrike", `{() => console.log("lit")}`]);
+    props.push(["onBurnOut", `{() => console.log("went out")}`]);
+  }
+  props.push(["onClick", toastOn ? `{() => toast("${text.replace(/"/g, "'")}")}` : "{() => run()}"]);
   const code = `<SafetyMatch\n${props.map(([k, v]) => `  ${k}${v ? `=${v}` : ""}`).join("\n")}\n>\n  ${text}\n</SafetyMatch>`;
 
   return (
@@ -656,30 +942,29 @@ function Playground({ dark }: { dark: boolean }) {
       title="Playground"
       note="every prop, live"
       aside={
-        <button
-          type="button"
-          onClick={reset}
-          disabled={!changed}
-          className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium text-subtle transition-[color,background-color,opacity] hover:bg-well hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-        >
-          <span className="grid transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ transform: `rotate(${spin * -360}deg)` }}>
-            <Icon icon={RefreshIcon} size={13} />
-          </span>
-          Reset
-        </button>
+        <Tip content={changed ? "Put every control back" : "Nothing to reset yet"}>
+          <button
+            type="button"
+            onClick={reset}
+            aria-disabled={!changed}
+            className={cn(
+              "group inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium transition-[color,background-color,opacity,scale] duration-200",
+              changed ? "text-subtle hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground active:scale-[0.96]" : "cursor-default text-subtle opacity-40",
+            )}
+          >
+            <span className="grid transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ transform: `rotate(${spin * -360}deg)` }}>
+              <span className={cn("grid transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]", changed && "group-hover:-rotate-45")}>
+                <Icon icon={RefreshIcon} size={13} />
+              </span>
+            </span>
+            Reset
+          </button>
+        </Tip>
       }
     >
-      {/* The bench: a mat ruled at the strip's own 8px. */}
+      {/* The bench. */}
       <Row>
-        <div
-          className={cn(tone, "relative flex h-[232px] flex-col items-center justify-center")}
-          style={{
-            backgroundColor: "var(--mat)",
-            backgroundImage: "linear-gradient(var(--mat-rule) 1px, transparent 1px), linear-gradient(90deg, var(--mat-rule) 1px, transparent 1px)",
-            backgroundSize: "8px 8px",
-            backgroundPosition: "center",
-          }}
-        >
+        <div className={cn(tone, "relative flex h-[300px] flex-col items-center justify-center transition-[background-color] duration-300")} style={{ backgroundColor: "var(--mat)", ...SURFACE[surface] }}>
           <SafetyMatch
             burnTime={burn * 1000}
             sound={sound}
@@ -687,34 +972,72 @@ function Playground({ dark }: { dark: boolean }) {
             style={{ width }}
             onStrike={() => note("onStrike")}
             onBurnOut={() => note("onBurnOut")}
-            onClick={() => note("onClick")}
+            onClick={fired}
           >
             {text}
           </SafetyMatch>
           <Measure width={width} />
-          <ol aria-live="polite" aria-label="Events" className="absolute top-3 right-4 grid justify-items-end gap-0.5 font-mono text-[11px]">
-            {log.map((e, i) => (
-              <li key={e.id} className={cn("animate-[drop_300ms_cubic-bezier(0.16,1,0.3,1)]", i === 0 ? "text-foreground" : "text-subtle")}>
-                {e.name} <span className="text-subtle tabular-nums">{e.at.toFixed(1)}s</span>
-              </li>
-            ))}
-          </ol>
+          {logOn ? (
+            <ol aria-live="polite" aria-label="Events" className="absolute top-4 right-5 grid justify-items-end gap-1 font-mono text-[11px]">
+              {log.length === 0 ? <li className="text-subtle">events show here</li> : null}
+              {log.map((e, i) => (
+                <li key={e.id} className={cn("animate-[drop_300ms_cubic-bezier(0.16,1,0.3,1)]", i === 0 ? "text-foreground" : "text-subtle")}>
+                  {e.name} <span className="text-subtle tabular-nums">{e.at.toFixed(1)}s</span>
+                </li>
+              ))}
+            </ol>
+          ) : null}
+          <div aria-live="polite" className="absolute bottom-4 left-1/2 -translate-x-1/2">
+            {toast ? (
+              <div
+                key={toast.id}
+                className="flex animate-[toast-in_420ms_cubic-bezier(0.16,1,0.3,1)] items-center gap-2 rounded-full border border-line bg-[var(--segment)] py-1.5 pr-3.5 pl-2.5 text-[12.5px] font-medium whitespace-nowrap text-foreground shadow-[0_4px_16px_-6px_rgb(0_0_0/0.25)]"
+              >
+                <Icon icon={CheckTickCircleIcon} size={14} className="text-ember" />
+                {text} ran
+              </div>
+            ) : null}
+          </div>
         </div>
       </Row>
 
-      {/* The controls, in cells. */}
-      <Row inner="grid sm:grid-cols-2 [&>*:nth-child(-n+5)]:border-b sm:[&>*:nth-child(5)]:border-b-0 sm:[&>*:nth-child(odd)]:border-r">
-        <Control label="Label" htmlFor="pg-label">
+      {/* The label, with a few to try. */}
+      <Row inner="flex flex-col gap-3.5 px-5 py-5 sm:px-8">
+        <label htmlFor="pg-label" className="text-[13px] font-medium">
+          Label
+          <span className="ml-2 text-[12px] font-normal text-subtle">Printed on the strip, and said back while lit</span>
+        </label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {PRESETS.map((p) => (
+            <button
+              key={p}
+              type="button"
+              onClick={() => setLabel(p)}
+              aria-pressed={label === p}
+              className={cn(
+                "h-7 rounded-full border px-2.5 text-[12.5px] transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.95]",
+                label === p
+                  ? "border-foreground bg-foreground text-background"
+                  : "border-line text-muted hover:border-[color-mix(in_srgb,var(--foreground)_24%,transparent)] hover:bg-[color-mix(in_srgb,var(--foreground)_4%,transparent)] hover:text-foreground",
+              )}
+            >
+              {p}
+            </button>
+          ))}
           <input
             id="pg-label"
-            value={label}
+            value={PRESETS.includes(label) ? "" : label}
             maxLength={22}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Light"
-            className="h-7 w-[128px] rounded-md border border-line bg-field px-2 text-[13px] transition-[border-color,box-shadow] outline-none placeholder:text-subtle focus-visible:border-[color-mix(in_srgb,var(--foreground)_40%,transparent)] focus-visible:shadow-[0_0_0_3px_var(--well)] focus-visible:outline-none"
+            placeholder="Or your own…"
+            className="h-7 w-[140px] rounded-full border border-line bg-field px-3 text-[12.5px] transition-[border-color,box-shadow] outline-none placeholder:text-subtle hover:border-[color-mix(in_srgb,var(--foreground)_22%,transparent)] focus-visible:border-[color-mix(in_srgb,var(--foreground)_40%,transparent)] focus-visible:shadow-[0_0_0_3px_var(--well)] focus-visible:outline-none"
           />
-        </Control>
-        <Control label="Burns for" htmlFor="pg-burn" value={`${burn}s`}>
+        </div>
+      </Row>
+
+      {/* The rest, in cells. */}
+      <Row inner="grid sm:grid-cols-2 [&>*]:border-line max-sm:[&>*:not(:last-child)]:border-b sm:[&>*:nth-child(-n+6)]:border-b sm:[&>*:nth-child(odd)]:border-r">
+        <Control label="Burns for" hint="How long a match stays lit" htmlFor="pg-burn" value={`${burn}s`}>
           <input
             id="pg-burn"
             type="range"
@@ -723,10 +1046,11 @@ function Playground({ dark }: { dark: boolean }) {
             step={1}
             value={burn}
             onChange={(e) => setBurn(Number(e.target.value))}
-            className="w-[112px] accent-[var(--foreground)]"
+            className="burn w-[120px]"
+            style={{ "--fill": `${((burn - 3) / 17) * 100}%` } as CSSProperties}
           />
         </Control>
-        <Control label="Width">
+        <Control label="Width" hint="A width class on the button">
           <Segmented
             label="Width"
             value={width}
@@ -734,7 +1058,7 @@ function Playground({ dark }: { dark: boolean }) {
             options={WIDTHS.filter((w) => wide || w.value < 384).map((w) => ({ value: w.value, label: w.label }))}
           />
         </Control>
-        <Control label="Box">
+        <Control label="Box" hint="Follows your theme, or pick one">
           <Segmented
             label="Box"
             value={tone}
@@ -745,24 +1069,42 @@ function Playground({ dark }: { dark: boolean }) {
             ]}
           />
         </Control>
-        <Control label="Sound">
-          <Switch label="Sound" checked={sound} onChange={setSound} />
+        <Control label="Surface" hint="What it sits on here">
+          <Segmented
+            label="Surface"
+            value={surface}
+            onChange={setSurface}
+            options={[
+              { value: "grid", label: "Grid" },
+              { value: "dots", label: "Dots" },
+              { value: "plain", label: "Plain" },
+            ]}
+          />
         </Control>
-        <Control label="Disabled">
-          <Switch label="Disabled" checked={disabled} onChange={setDisabled} />
+        <Control label="Sound" hint="Scrape, strike, flame and turn" htmlFor="pg-sound">
+          <Switch id="pg-sound" label="Sound" checked={sound} onChange={setSound} />
+        </Control>
+        <Control label="Disabled" hint="Ignores every strike and press" htmlFor="pg-disabled">
+          <Switch id="pg-disabled" label="Disabled" checked={disabled} onChange={setDisabled} />
+        </Control>
+        <Control label="Toast on press" hint="What your onClick might do" htmlFor="pg-toast">
+          <Switch id="pg-toast" label="Toast on press" checked={toastOn} onChange={setToastOn} />
+        </Control>
+        <Control label="Log events" hint="onStrike and onBurnOut too" htmlFor="pg-log">
+          <Switch id="pg-log" label="Log events" checked={logOn} onChange={setLogOn} />
         </Control>
       </Row>
 
       {/* What you've made, as you'd write it. */}
       <Row inner="relative">
-        <div className="absolute top-2.5 right-3">
+        <div className="absolute top-3 right-4">
           <CopyButton text={code} label="Copy JSX" />
         </div>
-        <pre className="overflow-x-auto px-5 py-4 font-mono text-[12.5px] leading-[21px] sm:px-6">
+        <pre className="overflow-x-auto px-5 py-5 font-mono text-[12.5px] leading-[21px] sm:px-8">
           <code>
             <span className="text-subtle">{"<"}</span>SafetyMatch{"\n"}
             {props.map(([k, v]) => (
-              <span key={k}>
+              <span key={k} className="animate-[drop_300ms_cubic-bezier(0.16,1,0.3,1)]">
                 {"  "}
                 {k}
                 {v ? <span className="text-subtle">={v}</span> : null}
@@ -789,18 +1131,20 @@ const STEPS: [string, string][] = [
   ["Press while it burns", "The action fires as the flame catches. Too slow and it goes out."],
   ["Let it turn over", "A fresh side comes up, ready again in about three seconds."],
 ];
-/** Which step the box at the top of the page is on. */
-const AT: Record<Status, number> = { ready: 0, lit: 2, fired: 3, out: 0 };
+/** Which step the box at the top of the page is on, once you're using it. */
+const AT: Partial<Record<Status, number>> = { lit: 2, fired: 3 };
+/** How long each step plays when the section runs through them on its own. */
+const STEP_MS = 2800;
 
 const PROPS: { name: string; type: string; def?: string; text: string }[] = [
-  { name: "children", type: "ReactNode", def: '"Light"', text: "The action, printed on the strip." },
-  { name: "burnTime", type: "number", def: "8000", text: "Milliseconds a struck match burns before it goes out." },
-  { name: "onStrike", type: "() => void", text: "Fires the moment a match catches." },
-  { name: "onBurnOut", type: "() => void", text: "Fires when a lit match goes out unused." },
-  { name: "onClick", type: "MouseEventHandler", text: "Fires only when pressed with a lit match." },
-  { name: "sound", type: "boolean", def: "true", text: "The scrape, strike, flame, burn and turn." },
-  { name: "disabled", type: "boolean", def: "false", text: "Ignores every strike and press." },
-  { name: "className", type: "string", text: "Classes for the button. Other attributes pass through." },
+  { name: "children", type: "ReactNode", def: '"Light"', text: "The action printed on the strip" },
+  { name: "burnTime", type: "number", def: "8000", text: "Milliseconds before a match goes out" },
+  { name: "onStrike", type: "() => void", text: "The moment a match catches" },
+  { name: "onBurnOut", type: "() => void", text: "A lit match goes out unused" },
+  { name: "onClick", type: "MouseEventHandler", text: "Only when pressed with a lit match" },
+  { name: "sound", type: "boolean", def: "true", text: "Scrape, strike, flame, burn and turn" },
+  { name: "disabled", type: "boolean", def: "false", text: "Ignores every strike and press" },
+  { name: "className", type: "string", text: "Classes for the button" },
 ];
 
 const NOTES: { icon: IconSvgElement; title: string; text: string }[] = [
@@ -812,55 +1156,147 @@ const NOTES: { icon: IconSvgElement; title: string; text: string }[] = [
   { icon: PencilScaleIcon, title: "Size", text: "48px tall, at least 256px wide. A longer label or a width class widens it." },
 ];
 
-/** The line from one step to the next. It fills once the step is behind you. */
-function Track({ done, vertical, className }: { done: boolean; vertical?: boolean; className?: string }) {
+/* A small drawing of each step: the box, a match, and what happens. */
+
+/** A match, head to the right. Lit, its flame stands up whichever way the match lies (`turn`). */
+function MiniMatch({ lit, turn = 0, className }: { lit?: boolean; turn?: number; className?: string }) {
   return (
-    <span className={cn("absolute bg-line", className)}>
-      <span
-        className={cn("absolute inset-0 bg-foreground transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]", vertical ? "origin-top" : "origin-left")}
-        style={{ transform: done ? "none" : vertical ? "scaleY(0)" : "scaleX(0)" }}
-      />
-    </span>
+    <g className={className}>
+      <rect x="0" y="-1.3" width="34" height="2.6" rx="1" className="fill-[#d9b88a] dark:fill-[#b89a70]" />
+      <ellipse cx="35" cy="0" rx="3.8" ry="2.9" fill={lit ? "#3a1a12" : "#a8301c"} />
+      {lit ? (
+        <g transform={`rotate(${-90 - turn} 36 0)`}>
+        <g className="flicker" style={{ transformOrigin: "36px 0px", transformBox: "view-box", animation: "flicker 0.9s ease-in-out infinite" }}>
+          <path d="M36 -1.5C40.5 -2.5 46 -1 48.5 0S40.5 2.5 36 1.5Z" fill="#ff9a38" />
+          <path d="M36.5 -0.7C39.5 -1.2 42.5 -0.6 44 0S39.5 1.2 36.5 0.7Z" fill="#fff0c4" />
+        </g>
+        </g>
+      ) : null}
+    </g>
   );
 }
 
-/** The four steps as a track. It follows the box at the top of the page as you use it. */
-function HowItWorks({ status }: { status: Status }) {
-  const at = AT[status];
+function MiniBox({ face = "a" }: { face?: "a" | "b" }) {
   return (
-    <Section id="how" title="How it works" note="follows the box above">
+    <g>
+      <rect x="40" y="40" width="100" height="22" rx="6" className="fill-[#efe6d6] stroke-[rgb(0_0_0/0.08)] dark:fill-[#211d19] dark:stroke-[rgb(255_255_255/0.08)]" strokeWidth="0.8" />
+      <rect x="44" y="44" width="92" height="14" rx="3" fill={face === "a" ? "#5b3322" : "#6a3b28"} />
+      <text x="90" y="53.3" textAnchor="middle" fontSize="5.4" letterSpacing="1" fontWeight="600" fill="#ecdcbf" className="font-sans">
+        DEPLOY
+      </text>
+    </g>
+  );
+}
+
+function Scene({ step }: { step: number }) {
+  return (
+    <svg viewBox="26 6 128 76" className="hiw-scene h-full w-full overflow-visible" aria-hidden>
+      {step === 3 ? (
+        <g className="hiw-turn" style={{ transformOrigin: "90px 51px", transformBox: "view-box" }}>
+          <g className="hiw-face-a">
+            <MiniBox face="a" />
+          </g>
+          <g className="hiw-face-b">
+            <MiniBox face="b" />
+          </g>
+        </g>
+      ) : (
+        <g className={step === 2 ? "hiw-press" : undefined}>
+          <MiniBox />
+        </g>
+      )}
+      {step === 0 ? (
+        <g transform="translate(130 18) rotate(150)">
+          <g className="hiw-approach">
+            <MiniMatch />
+          </g>
+        </g>
+      ) : null}
+      {step === 1 ? (
+        <>
+          <g transform="translate(152 44) rotate(172)">
+            <g className="hiw-strike">
+              <MiniMatch />
+            </g>
+          </g>
+          {[
+            [56, 46],
+            [52, 52],
+            [60, 55],
+          ].map(([x, y], k) => (
+            <circle key={k} cx={x} cy={y} r="1.1" fill="#ffb25e" className="hiw-spark" style={{ transformOrigin: `${x}px ${y}px`, transformBox: "view-box", animationDelay: `${k * 40}ms` }} />
+          ))}
+        </>
+      ) : null}
+      {step === 2 ? (
+        <>
+          <circle cx="90" cy="51" r="11" fill="none" stroke="var(--ember)" strokeWidth="1" className="hiw-ring" style={{ transformOrigin: "90px 51px", transformBox: "view-box" }} />
+          <g transform="translate(132 20) rotate(146)">
+            <MiniMatch lit turn={146} />
+          </g>
+        </>
+      ) : null}
+    </svg>
+  );
+}
+
+/**
+ * The four steps, each with a small drawing of it. Left alone the section plays through them
+ * in turn; strike the box at the top of the page and it follows that instead.
+ */
+function HowItWorks({ status }: { status: Status }) {
+  const ref = useRef<HTMLElement>(null);
+  const [auto, setAuto] = useState(0);
+  const [seen, setSeen] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  const still = useMedia("(prefers-reduced-motion: reduce)");
+  const following = AT[status] !== undefined;
+  useEffect(() => {
+    const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: 0.3 });
+    io.observe(ref.current!);
+    return () => io.disconnect();
+  }, []);
+  const playing = seen && !following && hover === null && !still;
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setInterval(() => setAuto((a) => (a + 1) % STEPS.length), STEP_MS);
+    return () => window.clearInterval(id);
+  }, [playing]);
+  const at = hover ?? (following ? AT[status]! : auto);
+
+  return (
+    <Section id="how" title="How it works" note={following ? "following the box above" : "strike the box above to drive it"}>
       <Row>
-        <ol className="grid sm:grid-cols-4">
+        <ol ref={ref as React.RefObject<HTMLOListElement>} className="grid grid-cols-2 sm:grid-cols-4 [&>*]:border-line max-sm:[&>*:nth-child(-n+2)]:border-b [&>*:nth-child(odd)]:border-r sm:[&>*:nth-child(2)]:border-r">
           {STEPS.map(([title, text], i) => {
-            const done = i < at;
-            const now = i === at;
+            const on = i === at;
             return (
               <li
                 key={title}
-                aria-current={now ? "step" : undefined}
-                className="relative border-line py-5 pr-5 pl-12 max-sm:not-last:border-b sm:px-6 sm:pt-6 sm:pb-6"
+                aria-current={on ? "step" : undefined}
+                data-on={on}
+                onPointerEnter={() => setHover(i)}
+                onPointerLeave={() => setHover(null)}
+                className="hiw group relative flex flex-col transition-colors duration-300 data-[on=true]:bg-field"
               >
-                {/* The track: a node for each step, joined to the next. */}
-                <div aria-hidden className="absolute top-[26px] left-5 sm:relative sm:top-0 sm:left-0 sm:mb-4 sm:flex sm:h-3 sm:items-center">
-                  <span
-                    className={cn(
-                      "relative z-10 block size-[9px] rounded-full border transition-[background-color,border-color,box-shadow] duration-300",
-                      now
-                        ? status === "lit"
-                          ? "animate-[pulse-ember_1.4s_ease-in-out_infinite] border-ember bg-ember"
-                          : "border-foreground bg-foreground shadow-[0_0_0_3px_var(--background),0_0_0_4px_var(--line)]"
-                        : done
-                          ? "border-foreground bg-foreground"
-                          : "border-[color:var(--faint)] bg-background",
-                    )}
-                  />
-                  {i < STEPS.length - 1 ? <Track done={done} className="top-1/2 left-[13px] h-px w-[calc(100%+31px)] max-sm:hidden" /> : null}
+                {/* How far through this step it is, when the section is playing on its own. */}
+                <span aria-hidden className="absolute inset-x-0 top-0 h-[2px] overflow-hidden">
+                  {on ? (
+                    <span
+                      key={`${i}-${auto}-${following}`}
+                      className={cn("block h-full origin-left", status === "lit" && following ? "bg-ember" : "bg-foreground")}
+                      style={playing ? { animation: `hiw-bar ${STEP_MS}ms linear both` } : undefined}
+                    />
+                  ) : null}
+                </span>
+                <div className="h-[132px] px-4 pt-4">
+                  <Scene step={i} />
                 </div>
-                {i < STEPS.length - 1 ? <Track done={done} vertical className="top-[39px] -bottom-[22px] left-[24px] w-px sm:hidden" /> : null}
-                <h3 className={cn("text-[14px] font-semibold tracking-[-0.015em] transition-colors duration-300", now || done ? "text-foreground" : "text-muted")}>
-                  {title}
-                </h3>
-                <p className="mt-1 text-[13px] leading-[20px] text-subtle">{text}</p>
+                <div className="px-5 pt-1 pb-6 sm:px-6">
+                  <p className="font-mono text-[11px] text-subtle tabular-nums">0{i + 1}</p>
+                  <h3 className={cn("mt-1.5 text-[14px] font-semibold tracking-[-0.015em] transition-colors duration-300", on ? "text-foreground" : "text-muted")}>{title}</h3>
+                  <p className="mt-1 text-[13px] leading-[20px] text-subtle">{text}</p>
+                </div>
               </li>
             );
           })}
@@ -873,28 +1309,23 @@ function HowItWorks({ status }: { status: Status }) {
 function Api() {
   return (
     <Section id="api" title="API" note={`${PROPS.length} props`} aside={<code className="font-mono text-[12px] text-subtle">SafetyMatchProps</code>}>
-      <Row inner="hidden h-9 grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_72px] items-center gap-4 px-6 font-mono text-[10.5px] tracking-[0.07em] text-subtle uppercase sm:grid">
-        <span>Prop</span>
-        <span>Type</span>
-        <span className="text-right">Default</span>
-      </Row>
       <Row inner="divide-y divide-line">
         {PROPS.map((p) => (
-          <div key={p.name} className="grid gap-x-4 gap-y-1 px-5 py-3 transition-colors hover:bg-well sm:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_72px] sm:px-6">
-            <div>
-              <code className="font-mono text-[12.5px]">{p.name}</code>
-              <p className="mt-0.5 text-[13px] leading-[20px] text-subtle">{p.text}</p>
-            </div>
-            <div className="flex gap-3 sm:contents">
-              <code className="font-mono text-[12px] text-muted sm:pt-px">{p.type}</code>
-              <code className={cn("font-mono text-[12px] text-subtle sm:pt-px sm:text-right", !p.def && "max-sm:hidden")}>
-                <span className="sm:hidden">= </span>
-                {p.def ?? "–"}
-              </code>
-            </div>
+          <div
+            key={p.name}
+            className="group relative grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-0.5 px-5 py-2.5 transition-colors duration-150 hover:bg-well sm:grid-cols-[104px_minmax(0,1fr)_auto] sm:px-8"
+          >
+            <span aria-hidden className="absolute inset-y-2 left-0 w-[2px] origin-center scale-y-0 rounded-r-full bg-ember transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-y-100" />
+            <code className="font-mono text-[12.5px]">{p.name}</code>
+            <span className="text-right font-mono text-[12px] sm:order-last">
+              <span className="text-muted">{p.type}</span>
+              {p.def ? <span className="text-subtle"> = {p.def}</span> : null}
+            </span>
+            <span className="col-span-2 text-[13px] text-subtle transition-colors duration-150 group-hover:text-muted sm:col-span-1">{p.text}</span>
           </div>
         ))}
       </Row>
+      <Row inner="px-5 py-3 text-[12.5px] text-subtle sm:px-8">Any other button attribute passes through to the button.</Row>
     </Section>
   );
 }
@@ -907,13 +1338,16 @@ function Notes() {
           <div
             key={n.title}
             className={cn(
-              "flex gap-3.5 border-line px-5 py-4 sm:px-6",
+              "group flex gap-4 border-line px-5 py-6 transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--field)_60%,transparent)] sm:px-8",
               i < NOTES.length - 1 && "border-b",
               i >= NOTES.length - 2 && "sm:border-b-0",
               i % 2 === 0 && "sm:border-r",
             )}
           >
-            <IconBox icon={n.icon} />
+            <IconBox
+              icon={n.icon}
+              className="group-hover:-translate-y-0.5 group-hover:border-[color-mix(in_srgb,var(--ember)_30%,transparent)] group-hover:text-ember group-hover:shadow-[0_3px_8px_-4px_color-mix(in_srgb,var(--ember)_50%,transparent)]"
+            />
             <div>
               <h3 className="text-[14px] leading-7 font-semibold tracking-[-0.015em]">{n.title}</h3>
               <p className="mt-0.5 text-[13.5px] leading-[21px] text-subtle">{n.text}</p>
@@ -929,7 +1363,7 @@ function Notes() {
 
 function Cell({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
   return (
-    <div className={cn("border-line px-5 py-4 sm:px-6", className)}>
+    <div className={cn("border-line px-5 py-5 sm:px-8", className)}>
       <p className="font-mono text-[10.5px] tracking-[0.07em] text-subtle uppercase">{label}</p>
       <div className="mt-2 grid gap-1 font-mono text-[12.5px]">{children}</div>
     </div>
@@ -938,7 +1372,7 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
 
 function FLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} className="w-fit underline decoration-line underline-offset-4 transition-colors hover:decoration-current">
+    <a href={href} className="w-fit underline decoration-line underline-offset-4 transition-[text-decoration-color,color] duration-200 hover:text-foreground hover:decoration-[var(--ember)]">
       {children}
     </a>
   );
@@ -947,8 +1381,8 @@ function FLink({ href, children }: { href: string; children: ReactNode }) {
 function Social({ href, icon, children }: { href: string; icon: IconSvgElement; children: ReactNode }) {
   return (
     <a href={href} className="group flex w-fit items-center gap-1.5">
-      <Icon icon={icon} size={13} className="text-subtle transition-colors group-hover:text-foreground" />
-      <span className="underline decoration-transparent underline-offset-4 transition-colors group-hover:decoration-current">{children}</span>
+      <Icon icon={icon} size={13} className="text-subtle transition-[color,scale] duration-200 group-hover:scale-110 group-hover:text-foreground" />
+      <span className="underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-200 group-hover:decoration-[var(--ember)]">{children}</span>
     </a>
   );
 }
@@ -992,10 +1426,14 @@ function Footer() {
           <FLink href={X}>@dhruxvsharma</FLink>
         </Cell>
         <Cell label="Build">
-          <FLink href={`${REPO}/commit/${__BUILD__.commit}`}>{__BUILD__.commit}</FLink>
+          <Tip content="See this commit on GitHub" className="w-fit">
+            <FLink href={`${REPO}/commit/${__BUILD__.commit}`}>{__BUILD__.commit}</FLink>
+          </Tip>
         </Cell>
         <Cell label="Date">
-          <span>{__BUILD__.date}</span>
+          <Tip content="When this page was built" className="w-fit">
+            <span>{__BUILD__.date}</span>
+          </Tip>
         </Cell>
         <Cell label="License">
           <FLink href={`${REPO}/blob/main/LICENSE`}>MIT</FLink>
@@ -1035,12 +1473,12 @@ function Footer() {
       </Row>
       <Row className="border-b-0">
         <Wordmark />
-        <div className="flex h-12 items-center justify-between border-t border-line px-5 text-[12.5px] text-subtle sm:px-6">
+        <div className="flex h-12 items-center justify-between border-t border-line px-5 text-[12.5px] text-subtle sm:px-8">
           <span>© 2026 Dhruv Sharma</span>
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0 })}
-            className="group inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition-colors hover:bg-well hover:text-foreground"
+            className="group inline-flex items-center gap-1.5 rounded-md px-2 py-1 transition-[color,background-color,scale] duration-200 hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground active:scale-[0.97]"
           >
             Back to top
             <Icon icon={ArrowUpIcon} size={12} className="transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-translate-y-0.5" />
@@ -1053,6 +1491,58 @@ function Footer() {
 
 /* ------------------------------------------------------------------ header */
 
+/** The repo's real star count, from GitHub, kept for the visit. Nothing shows if it can't be had. */
+function useStars() {
+  const [stars, setStars] = useState<number | null>(() => {
+    const kept = sessionStorage.getItem("stars");
+    return kept === null ? null : Number(kept);
+  });
+  useEffect(() => {
+    if (stars !== null) return;
+    const ask = new AbortController();
+    fetch("https://api.github.com/repos/dhruxvsharma/safety-match", { signal: ask.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((repo: { stargazers_count?: number } | null) => {
+        if (typeof repo?.stargazers_count !== "number") return;
+        sessionStorage.setItem("stars", String(repo.stargazers_count));
+        setStars(repo.stargazers_count);
+      })
+      .catch(() => {});
+    return () => ask.abort();
+  }, [stars]);
+  return stars;
+}
+
+/** Star on GitHub, with the count. The star fills in when you reach for it. */
+function StarLink() {
+  const stars = useStars();
+  return (
+    <Tip side="bottom" content="Star the repo on GitHub">
+    <a
+      href={REPO}
+      className="group flex h-8 items-center gap-2 rounded-full border border-line bg-field pr-1 pl-3 text-[12.5px] font-medium text-muted transition-[color,border-color,box-shadow,scale] duration-200 hover:border-[color-mix(in_srgb,var(--foreground)_22%,transparent)] hover:text-foreground hover:shadow-[0_2px_8px_-3px_rgb(0_0_0/0.14)] active:scale-[0.97]"
+    >
+      <Icon icon={GithubIcon} size={14} />
+      <span>
+        <span className="max-sm:hidden">Star on GitHub</span>
+        <span className="sm:hidden">Star</span>
+      </span>
+      <span className="flex h-6 items-center gap-1 rounded-full bg-well pr-2 pl-1.5 font-mono text-[11.5px] tabular-nums">
+        <span className="relative grid size-3.5 place-items-center">
+          <Icon icon={StarIcon} size={13} className="transition-[opacity,scale] duration-300 group-hover:scale-50 group-hover:opacity-0" />
+          <Icon
+            icon={StarSolidIcon}
+            size={13}
+            className="absolute scale-50 text-ember opacity-0 transition-[opacity,scale] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-100 group-hover:opacity-100"
+          />
+        </span>
+        {stars ? <span>{stars.toLocaleString("en")}</span> : null}
+      </span>
+    </a>
+    </Tip>
+  );
+}
+
 const NAV = [
   { id: "install", label: "Install" },
   { id: "playground", label: "Playground" },
@@ -1061,43 +1551,152 @@ const NAV = [
 ];
 const NAV_IDS = NAV.map((n) => n.id);
 
+/**
+ * The bar floats over the top of the column. Once you scroll it firms up, and a fuse along its
+ * foot burns as you read down the page, a spark at its tip.
+ */
 function Header({ lit, dark, toggle }: { lit: boolean; dark: boolean; toggle: (e: MouseEvent) => void }) {
   const active = useActive(NAV_IDS);
+  const bar = useRef<HTMLDivElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  const links = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const [over, setOver] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [spot, setSpot] = useState<{ left: number; width: number } | null>(null);
+  const target = over ?? active;
+
+  // How far down the page you are, written straight to the bar so scrolling never re-renders.
+  useEffect(() => {
+    let frame = 0;
+    const read = () => {
+      frame = 0;
+      const room = document.documentElement.scrollHeight - innerHeight;
+      const p = room > 0 ? Math.min(1, Math.max(0, scrollY / room)) : 0;
+      bar.current?.style.setProperty("--p", p.toFixed(4));
+      setScrolled(scrollY > 8);
+    };
+    const on = () => {
+      if (!frame) frame = requestAnimationFrame(read);
+    };
+    read();
+    addEventListener("scroll", on, { passive: true });
+    addEventListener("resize", on);
+    return () => {
+      removeEventListener("scroll", on);
+      removeEventListener("resize", on);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  // The highlight slides to the section you're in, or the link you're over.
+  useLayoutEffect(() => {
+    const place = () => {
+      const el = target ? links.current[target] : null;
+      setSpot(el ? { left: el.offsetLeft, width: el.offsetWidth } : null);
+    };
+    place();
+    addEventListener("resize", place);
+    return () => removeEventListener("resize", place);
+  }, [target]);
+
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--background)_86%,transparent)] backdrop-blur-md">
-      <div className="mx-auto flex h-12 max-w-[768px] items-center gap-5 border-x border-line px-5 sm:px-6">
-        <a href="#top" aria-label="Safety Match, back to the top" className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.03em]">
-          <MatchMark lit={lit} className="h-[20px]" />
-          <span className="max-sm:sr-only">Safety Match</span>
+    <header className="pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:pt-4">
+      <div
+        ref={bar}
+        className={cn(
+          "pointer-events-auto relative mx-auto flex h-[52px] max-w-[768px] items-center gap-2 rounded-2xl border pr-2 pl-2.5 backdrop-blur-xl backdrop-saturate-150 transition-[background-color,border-color,box-shadow] duration-300 [--p:0]",
+          scrolled
+            ? "border-[color-mix(in_srgb,var(--foreground)_11%,transparent)] bg-[color-mix(in_srgb,var(--field)_86%,transparent)] shadow-[0_1px_1px_rgb(0_0_0/0.03),0_8px_24px_-12px_rgb(40_25_10/0.22)] dark:shadow-[0_1px_1px_rgb(0_0_0/0.3),0_10px_30px_-12px_rgb(0_0_0/0.7)]"
+            : "border-line bg-[color-mix(in_srgb,var(--field)_55%,transparent)]",
+        )}
+      >
+        <Tip side="bottom" content="Back to the top">
+        <a
+          href="#top"
+          aria-label="Safety Match, back to the top"
+          className="group flex h-9 items-center gap-2.5 rounded-xl pr-3 pl-1 text-[14px] font-semibold tracking-[-0.03em] transition-[background-color,scale] duration-200 hover:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)] active:scale-[0.98]"
+        >
+          <AppIcon
+            lit={lit}
+            className={cn(
+              "size-8 rounded-[9px] transition-[rotate,scale,filter] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:-rotate-[4deg] group-hover:scale-[1.04]",
+              lit
+                ? "drop-shadow-[0_0_8px_color-mix(in_srgb,var(--ember)_55%,transparent)]"
+                : "drop-shadow-[0_1px_1.5px_rgb(40_20_5/0.22)]",
+            )}
+          />
+          <span className="max-[380px]:sr-only">Safety Match</span>
         </a>
-        <nav aria-label="Sections" className="flex items-center gap-0.5 max-sm:hidden">
+        </Tip>
+
+        <span aria-hidden className="h-5 w-px bg-line max-md:hidden" />
+
+        <nav ref={nav} aria-label="Sections" onPointerLeave={() => setOver(null)} className="relative flex items-center max-md:hidden">
+          <span
+            aria-hidden
+            className={cn(
+              "absolute top-1/2 h-8 -translate-y-1/2 rounded-[10px] bg-well transition-[left,width,opacity] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]",
+              spot ? "opacity-100" : "opacity-0",
+            )}
+            style={spot ?? undefined}
+          />
           {NAV.map((n) => (
             <a
               key={n.id}
+              ref={(el) => {
+                links.current[n.id] = el;
+              }}
               href={`#${n.id}`}
+              onPointerEnter={() => setOver(n.id)}
+              onFocus={() => setOver(n.id)}
+              onBlur={() => setOver(null)}
               aria-current={active === n.id ? "true" : undefined}
-              className={cn("rounded-md px-2 py-1 text-[13px] transition-colors", active === n.id ? "text-foreground" : "text-subtle hover:text-foreground")}
+              className={cn(
+                "relative flex h-8 items-center gap-1.5 rounded-[10px] px-3 text-[13px] font-medium transition-colors duration-200",
+                target === n.id ? "text-foreground" : "text-subtle",
+              )}
             >
               {n.label}
+              {/* The section you're in carries a small ember mark. */}
+              <span
+                aria-hidden
+                className={cn("size-1 rounded-full bg-ember transition-[opacity,scale] duration-300", active === n.id ? "scale-100 opacity-100" : "scale-0 opacity-0")}
+              />
             </a>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1">
-          <a href={REPO} aria-label="Source on GitHub" className="grid size-8 place-items-center rounded-md text-subtle transition-colors hover:bg-well hover:text-foreground">
-            <Icon icon={GithubIcon} size={15} />
-          </a>
-          <span aria-hidden className="mx-1 h-4 w-px bg-line" />
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={dark ? "Switch to light" : "Switch to dark"}
-            className="grid size-8 place-items-center rounded-md text-subtle transition-colors hover:bg-well hover:text-foreground"
-          >
-            <span key={String(dark)} className="grid animate-[swap-in_260ms_cubic-bezier(0.16,1,0.3,1)]">
-              <Icon icon={dark ? SunIcon : MoonIcon} size={15} />
-            </span>
-          </button>
+
+        <div className="ml-auto flex items-center gap-1.5">
+          <StarLink />
+          <Tip side="bottom" content={dark ? "Light mode" : "Dark mode"}>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-label={dark ? "Switch to light" : "Switch to dark"}
+              className="group grid size-9 place-items-center rounded-xl text-subtle transition-[color,background-color,scale] duration-200 hover:bg-[color-mix(in_srgb,var(--foreground)_6%,transparent)] hover:text-foreground active:scale-90"
+            >
+              <span key={String(dark)} className="grid animate-[swap-in_260ms_cubic-bezier(0.16,1,0.3,1)]">
+                <Icon
+                  icon={dark ? SunIcon : MoonIcon}
+                  size={16}
+                  className={cn("transition-transform duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]", dark ? "group-hover:rotate-45" : "group-hover:-rotate-[18deg]")}
+                />
+              </span>
+            </button>
+          </Tip>
         </div>
+
+        {/* The fuse: how far down the page you've read, burning along the bar's foot. */}
+        <span aria-hidden className="pointer-events-none absolute inset-x-4 -bottom-px h-px overflow-visible">
+          <span
+            className="absolute inset-0 origin-left bg-[linear-gradient(90deg,transparent,var(--ember)_30%,var(--ember))] transition-opacity duration-300"
+            style={{ scale: "var(--p) 1", opacity: scrolled ? 1 : 0 }}
+          />
+          <span
+            className="absolute top-1/2 size-[5px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffd29a] shadow-[0_0_6px_2px_color-mix(in_srgb,var(--ember)_70%,transparent)] transition-opacity duration-300"
+            style={{ left: "calc(var(--p) * 100%)", opacity: scrolled ? 1 : 0 }}
+          />
+        </span>
       </div>
     </header>
   );
@@ -1130,8 +1729,7 @@ export function App() {
       </div>
       <main id="top">
         <Stage status={status} report={report} />
-        <Title status={status} />
-        <Spec struck={struck} lit={status === "lit"} />
+        <Intro status={status} struck={struck} />
         <Band />
         <Install />
         <Band />
