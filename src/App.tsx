@@ -3,6 +3,8 @@ import { createPortal, flushSync } from "react-dom";
 import { PikaIcon, type IconSvgElement } from "@pikaicons/react";
 import {
   ArrowDownIcon,
+  ArrowRightIcon,
+  ChatIcon,
   ArrowUpIcon,
   CheckTickCircleIcon,
   CopyIcon,
@@ -1375,19 +1377,11 @@ function Cell({ label, children, className }: { label: string; children: ReactNo
   );
 }
 
-function FLink({ href, children }: { href: string; children: ReactNode }) {
+function FLink({ href, icon, children }: { href: string; icon?: IconSvgElement; children: ReactNode }) {
   return (
-    <a href={href} {...away(href)} className="w-fit underline decoration-line underline-offset-4 transition-[text-decoration-color,color] duration-200 hover:text-foreground hover:decoration-[var(--ember)]">
-      {children}
-    </a>
-  );
-}
-
-function Social({ href, icon, children }: { href: string; icon: IconSvgElement; children: ReactNode }) {
-  return (
-    <a href={href} {...away(href)} className="group flex w-fit items-center gap-1.5">
-      <Icon icon={icon} size={13} className="text-subtle transition-[color,scale] duration-200 group-hover:scale-110 group-hover:text-foreground" />
-      <span className="underline decoration-transparent underline-offset-4 transition-[text-decoration-color] duration-200 group-hover:decoration-[var(--ember)]">{children}</span>
+    <a href={href} {...away(href)} className="group/fl flex w-fit items-center gap-1.5">
+      {icon ? <Icon icon={icon} size={13} className="text-subtle transition-[color,scale] duration-200 group-hover/fl:scale-110 group-hover/fl:text-foreground" /> : null}
+      <span className="underline decoration-line underline-offset-4 transition-[text-decoration-color,color] duration-200 group-hover/fl:text-foreground group-hover/fl:decoration-[var(--ember)]">{children}</span>
     </a>
   );
 }
@@ -1423,52 +1417,179 @@ function Wordmark() {
   );
 }
 
+/** Other things I've made, each with its link-preview picture. */
+const ALSO = [
+  { name: "Bubble Wrap", kind: "Button", href: "https://bubble-wrap-button.vercel.app", image: "https://bubble-wrap-button.vercel.app/og.png?v=2", text: "A confirm button you pop open. Featured on Vibrant Design." },
+  { name: "Tamper Seal", kind: "Button", href: "https://tamper-seal-button.vercel.app", image: "https://tamper-seal-button.vercel.app/og.png", text: "Sealed shut until you peel the tape." },
+  { name: "Notchbar", kind: "Navbar", href: "https://notchbar-kappa.vercel.app", image: "https://notchbar-kappa.vercel.app/og.png", text: "A navbar that hangs from the top of the page." },
+];
+
+const SOCIALS = [
+  { href: X, icon: XComIcon, label: "X", tip: "Come say hi, I don't bite", wiggle: "group-hover/s:-rotate-[14deg]" },
+  { href: "https://github.com/dhruxvsharma", icon: GithubIcon, label: "GitHub", tip: "Go on, steal my code", wiggle: "group-hover/s:rotate-[12deg]" },
+  { href: LINKEDIN, icon: LinkedinIcon, label: "LinkedIn", tip: "Hire me before someone else does", wiggle: "group-hover/s:-translate-y-[2px] group-hover/s:scale-110" },
+];
+
+/**
+ * My name, which falls apart if you touch it: the letters drop off the line, tumble, bounce on the
+ * bottom of the cell and lie there in a heap for a moment, then hop back into place one at a time.
+ */
+function Name() {
+  const ref = useRef<HTMLSpanElement>(null);
+  const busy = useRef(false);
+  const fall = () => {
+    const el = ref.current!;
+    if (busy.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    busy.current = true;
+    const card = el.closest(".author")!.getBoundingClientRect();
+    const letters = [...el.querySelectorAll<HTMLElement>(".name-ch")];
+    let left = letters.length;
+    letters.forEach((c, i) => {
+      const r = c.getBoundingClientRect();
+      const floor = card.bottom - 10 - r.bottom;
+      const dx = (Math.random() - 0.5) * 46 + (i - letters.length / 2) * 1.5;
+      const spin = (Math.random() - 0.5) * 140;
+      const drop = 620 + Math.random() * 160;
+      const hold = 650 + i * 55;
+      const back = 480;
+      const total = drop + hold + back;
+      const at = (ms: number) => ms / total;
+      const a = c.animate(
+        [
+          { transform: "translate(0,0) rotate(0deg)", offset: 0, easing: "cubic-bezier(0.3, 0, 0.3, 0)" },
+          { transform: `translate(${dx * 0.1}px,-6px) rotate(${spin * 0.05}deg)`, offset: at(90), easing: "cubic-bezier(0.5, 0, 1, 0.6)" },
+          // Down it goes, gathering speed, and lands.
+          { transform: `translate(${dx * 0.75}px,${floor}px) rotate(${spin * 0.7}deg)`, offset: at(drop * 0.62), easing: "cubic-bezier(0, 0.5, 0.5, 1)" },
+          // A bounce, then a smaller one.
+          { transform: `translate(${dx * 0.9}px,${floor - 16}px) rotate(${spin * 0.88}deg)`, offset: at(drop * 0.78), easing: "cubic-bezier(0.5, 0, 1, 0.5)" },
+          { transform: `translate(${dx}px,${floor}px) rotate(${spin}deg)`, offset: at(drop * 0.9), easing: "cubic-bezier(0, 0.5, 0.5, 1)" },
+          { transform: `translate(${dx}px,${floor - 4}px) rotate(${spin}deg)`, offset: at(drop * 0.95), easing: "cubic-bezier(0.5, 0, 1, 0.5)" },
+          { transform: `translate(${dx}px,${floor}px) rotate(${spin}deg)`, offset: at(drop) },
+          // Lies there.
+          { transform: `translate(${dx}px,${floor}px) rotate(${spin}deg)`, offset: at(drop + hold), easing: "cubic-bezier(0.3, 0, 0.6, 1)" },
+          // Hops home in an arc, a little past, and settles.
+          { transform: `translate(${dx * 0.45}px,${Math.min(-14, floor * 0.2 - 24)}px) rotate(${spin * 0.3}deg)`, offset: at(drop + hold + back * 0.5), easing: "cubic-bezier(0.4, 0, 0.6, 1)" },
+          { transform: "translate(0,2px) rotate(0deg)", offset: at(drop + hold + back * 0.85) },
+          { transform: "translate(0,0) rotate(0deg)", offset: 1 },
+        ],
+        { duration: total, delay: i * 28 },
+      );
+      a.onfinish = () => {
+        if (--left === 0) busy.current = false;
+      };
+    });
+  };
+  return (
+    <span
+      ref={ref}
+      onPointerEnter={(e) => e.pointerType === "mouse" && fall()}
+      onClick={fall}
+      aria-label="Dhruv Sharma"
+      className="relative z-10 block w-fit cursor-pointer whitespace-nowrap text-[17px] leading-6 font-semibold tracking-[-0.025em]"
+    >
+      {[..."Dhruv Sharma"].map((ch, i) => (
+        <span key={i} aria-hidden className="name-ch inline-block will-change-transform">
+          {ch === " " ? "\u00a0" : ch}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Who made it: a face, a line, where to find me, and a signature. */
+function Author() {
+  return (
+    <div className="author group/a relative overflow-hidden px-5 py-6 sm:px-8 sm:py-7">
+      <div className="flex items-start justify-between">
+        <p className="font-mono text-[10.5px] tracking-[0.07em] text-subtle uppercase">Made by</p>
+        <span aria-hidden className="signature -mt-1 -rotate-[5deg] font-hand text-[28px] leading-none font-medium">
+          Dhruv
+        </span>
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-4">
+        <img
+          src="https://github.com/dhruxvsharma.png?size=112"
+          alt=""
+          width={52}
+          height={52}
+          loading="lazy"
+          className="size-[52px] rounded-full bg-well shadow-[0_0_0_3px_var(--field),0_0_0_4px_var(--line),0_6px_16px_-6px_rgb(40_20_5/0.3)] transition-[rotate,scale] duration-500 ease-[cubic-bezier(0.3,1.5,0.5,1)] group-hover/a:-rotate-[6deg] group-hover/a:scale-[1.04]"
+        />
+        <div className="min-w-0 flex-1">
+          <Name />
+          <p className="mt-1 text-[13.5px] leading-5 text-pretty text-subtle">Designer learning design engineering, with a soft spot for interfaces you can feel.</p>
+        </div>
+        <div className="flex items-center gap-1.5 max-sm:basis-full max-sm:border-t max-sm:border-line max-sm:pt-4">
+          {SOCIALS.map((s) => (
+            <Tip key={s.label} content={s.tip}>
+              <a
+                href={s.href}
+                {...away(s.href)}
+                aria-label={s.label}
+                className="group/s grid size-9 place-items-center rounded-full border border-line bg-field text-muted transition-[color,border-color,background-color,scale] duration-200 hover:border-[color-mix(in_srgb,var(--ember)_40%,var(--line))] hover:text-foreground active:scale-[0.94]"
+              >
+                <Icon icon={s.icon} size={15} className={cn("transition-[rotate,translate,scale] duration-500 ease-[cubic-bezier(0.3,1.6,0.5,1)]", s.wiggle)} />
+              </a>
+            </Tip>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Another thing I've made, with its link-preview picture. */
+function Also({ name, kind, href, image, text }: (typeof ALSO)[number]) {
+  return (
+    <a href={href} {...away(href)} className="group/also flex items-center gap-1 p-2.5 transition-[background-color] duration-200 hover:bg-well sm:flex-col sm:items-stretch sm:p-3">
+      <span className="relative block aspect-[1200/630] w-[44%] shrink-0 overflow-hidden rounded-[8px] bg-well sm:w-auto">
+        <img src={image} alt="" loading="lazy" className="size-full object-cover transition-[scale] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/also:scale-[1.03]" />
+        <span aria-hidden className="absolute inset-0 rounded-[8px] shadow-[inset_0_0_0_1px_var(--line)]" />
+      </span>
+      <span className="flex min-w-0 flex-1 items-start justify-between gap-2 px-2.5 py-1 sm:px-1 sm:pt-3 sm:pb-1">
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 text-[14px] font-semibold tracking-[-0.015em]">
+            {name}
+            <span className="rounded-full bg-well px-1.5 py-px font-mono text-[10px] font-normal text-subtle">{kind}</span>
+          </span>
+          <span className="mt-1 block text-[12.5px] leading-[18px] text-pretty text-subtle">{text}</span>
+        </span>
+        <Icon icon={ArrowRightIcon} size={13} className="mt-1 shrink-0 text-faint transition-[translate,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/also:translate-x-0.5 group-hover/also:text-[var(--ember)]" />
+      </span>
+    </a>
+  );
+}
+
 function Footer() {
   return (
     <footer>
-      <Row inner="grid grid-cols-2 sm:grid-cols-4">
-        <Cell label="Crafted by" className="border-r border-b">
-          <FLink href={X}>@dhruxvsharma</FLink>
-          <span className="font-sans text-[13px] text-pretty text-subtle">Designer studying UX and interaction design.</span>
-        </Cell>
-        <Cell label="Built with" className="border-b sm:border-r">
+      <Row>
+        <Author />
+      </Row>
+      <Row inner="flex h-12 items-center px-5 sm:px-8">
+        <p className="font-mono text-[10.5px] tracking-[0.07em] text-subtle uppercase">More from me</p>
+      </Row>
+      <Row inner="grid sm:grid-cols-3 max-sm:divide-y sm:divide-x divide-line">
+        {ALSO.map((a) => (
+          <Also key={a.name} {...a} />
+        ))}
+      </Row>
+      <Row inner="grid grid-cols-2 sm:grid-cols-3">
+        <Cell label="Built with" className="border-r max-sm:border-b">
           <span>React 19</span>
           <span>Tailwind CSS 4</span>
-          <span className="text-subtle">motion, clsx, tailwind-merge</span>
+          <span className="text-subtle">motion, clsx, tailwind&#8209;merge</span>
         </Cell>
-        <Cell label="Works with" className="border-r border-b">
+        <Cell label="Works with" className="max-sm:border-b sm:border-r">
           <span>Mouse and touch</span>
           <span>Keyboard</span>
           <span>Screen readers</span>
           <span>Reduced motion</span>
         </Cell>
-        <Cell label="Feedback" className="border-b">
-          <FLink href={`${REPO}/issues`}>Open an issue</FLink>
-          <span className="font-sans text-[13px] text-subtle">
-            or ask on{" "}
-            <a href={X} {...away(X)} className="underline decoration-line underline-offset-4 transition-[text-decoration-color,color] duration-200 hover:text-foreground hover:decoration-[var(--ember)]">
-              X
-            </a>
-          </span>
-        </Cell>
-        <Cell label="Also by me" className="col-span-2 max-sm:border-b sm:border-r">
-          <FLink href="https://tamper-seal-button.vercel.app">TamperSeal</FLink>
-          <span className="font-sans text-[13px] text-subtle">A button sealed shut until you peel it.</span>
-        </Cell>
-        <Cell label="Elsewhere" className="border-r">
-          <Social href={X} icon={XComIcon}>
-            X
-          </Social>
-          <Social href={REPO} icon={GithubIcon}>
-            GitHub
-          </Social>
-          <Social href={LINKEDIN} icon={LinkedinIcon}>
-            LinkedIn
-          </Social>
-        </Cell>
-        <Cell label="Signed">
-          <span className="w-fit origin-left -rotate-[4deg] font-hand text-[30px] leading-8 font-medium">Dhruv</span>
-          <span className="mt-1 w-fit border-t border-line pt-1.5 text-[10.5px] tracking-[0.07em] uppercase">Dhruv Sharma</span>
+        <Cell label="Say hello" className="max-sm:col-span-2">
+          <FLink href={`${REPO}/issues`} icon={ChatIcon}>Open an issue</FLink>
+          <FLink href={X} icon={XComIcon}>Message me on X</FLink>
+          <FLink href={LINKEDIN} icon={LinkedinIcon}>Or on LinkedIn</FLink>
         </Cell>
       </Row>
       <Row className="border-b-0">

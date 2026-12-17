@@ -6,11 +6,11 @@
     <title>Safety Match · a React button you strike before it works · by Dhruv Sharma</title>
     <meta
       name="description"
-      content="Safety Match is an open-source React button that only works once you've struck a match on it. Strike it across the box, press while it burns, and the strip goes up in flames. Designed and built by Dhruv Sharma (@dhruxvsharma)."
+      content="Safety Match is an open-source React confirm button you strike like a real match before it works. Drag the match across the box to light it, press while it burns, and the strip goes up in flames. Designed and built by Dhruv Sharma (@dhruxvsharma)."
     />
     <meta name="author" content="Dhruv Sharma" />
     <meta name="creator" content="Dhruv Sharma" />
-    <meta name="keywords" content="Safety Match, React button, shadcn component, Tailwind CSS, interaction design, design engineering, micro-interaction, Dhruv Sharma, dhruxvsharma" />
+    <meta name="keywords" content="Safety Match, matchstick button, match button, React button, React confirm button, confirmation button, destructive action button, shadcn component, shadcn/ui, Tailwind CSS, Motion, animated button, interaction design, design engineering, micro-interaction, Dhruv Sharma, dhruxvsharma" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://safety-match.vercel.app/" />
 
@@ -25,8 +25,8 @@
     <meta property="og:site_name" content="Safety Match" />
     <meta property="og:url" content="https://safety-match.vercel.app/" />
     <meta property="og:title" content="Safety Match · a React button you strike before it works" />
-    <meta property="og:description" content="An open-source React button you have to strike a match on before it works. Designed and built by Dhruv Sharma." />
-    <meta property="og:image" content="https://safety-match.vercel.app/og.png" />
+    <meta property="og:description" content="An open-source React confirm button you strike like a real match before it works. Light it, press while it burns, and the strip goes up in flames. Designed and built by Dhruv Sharma." />
+    <meta property="og:image" content="https://safety-match.vercel.app/og.png?v=2" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Safety Match, a React button by Dhruv Sharma: a lit match beside the button's name" />
@@ -35,8 +35,8 @@
     <meta name="twitter:site" content="@dhruxvsharma" />
     <meta name="twitter:creator" content="@dhruxvsharma" />
     <meta name="twitter:title" content="Safety Match · a React button you strike before it works" />
-    <meta name="twitter:description" content="An open-source React button you have to strike a match on before it works. Designed and built by Dhruv Sharma." />
-    <meta name="twitter:image" content="https://safety-match.vercel.app/og.png" />
+    <meta name="twitter:description" content="An open-source React confirm button you strike like a real match before it works. Light it, press while it burns, and the strip goes up in flames. Designed and built by Dhruv Sharma." />
+    <meta name="twitter:image" content="https://safety-match.vercel.app/og.png?v=2" />
     <meta name="twitter:image:alt" content="Safety Match, a React button by Dhruv Sharma: a lit match beside the button's name" />
 
     <!-- For search engines: what this is, and who made it -->
@@ -49,8 +49,8 @@
             "@id": "https://safety-match.vercel.app/#dhruv",
             "name": "Dhruv Sharma",
             "alternateName": "dhruxvsharma",
-            "jobTitle": "Designer",
-            "description": "Designer studying UX and interaction design, with a strong interest in design engineering. Also a video editor and content creator.",
+            "jobTitle": "Designer learning design engineering",
+            "description": "A designer learning design engineering, building playful, tactile interface components in React. Also a video editor and content creator.",
             "knowsAbout": ["UX design", "Interaction design", "Design engineering", "Video editing", "Content creation", "React"],
             "url": "https://github.com/dhruxvsharma",
             "sameAs": ["https://x.com/dhruxvsharma", "https://www.linkedin.com/in/dhruxvsharma/", "https://github.com/dhruxvsharma"]
@@ -72,17 +72,43 @@
             "programmingLanguage": ["TypeScript", "React"],
             "runtimePlatform": "Web browser",
             "license": "https://opensource.org/licenses/MIT",
-            "image": "https://safety-match.vercel.app/og.png",
-            "keywords": "React, button, shadcn, Tailwind CSS, interaction design, micro-interaction",
+            "image": "https://safety-match.vercel.app/og.png?v=2",
+            "keywords": "React, button, confirm button, matchstick, shadcn, Tailwind CSS, Motion, interaction design, micro-interaction",
+            "isAccessibleForFree": true,
             "author": { "@id": "https://safety-match.vercel.app/#dhruv" },
             "creator": { "@id": "https://safety-match.vercel.app/#dhruv" }
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "name": "Bubble Wrap Button",
+            "description": "A React confirm button under a strip of bubble wrap you pop open.",
+            "url": "https://bubble-wrap-button.vercel.app/",
+            "author": { "@id": "https://safety-match.vercel.app/#dhruv" }
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "name": "Tamper Seal Button",
+            "description": "A React button sealed shut until you peel the tape.",
+            "url": "https://tamper-seal-button.vercel.app/",
+            "author": { "@id": "https://safety-match.vercel.app/#dhruv" }
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "name": "Notchbar",
+            "description": "A React navbar that hangs from the top of the page.",
+            "url": "https://notchbar-kappa.vercel.app/",
+            "author": { "@id": "https://safety-match.vercel.app/#dhruv" }
           }
         ]
       }
     </script>
 
-    <link rel="icon" href="/src/assets/icon.svg" type="image/svg+xml" />
+    <!-- Stable paths, so search engines can find the icon: a hashed asset URL changes every build. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-96.png" type="image/png" sizes="96x96" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#f4f4f2" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0f0f0e" media="(prefers-color-scheme: dark)" />
     <script>
@@ -91,16 +117,24 @@
       const asked = new URLSearchParams(location.search).get("theme");
       const theme = (asked === "light" || asked === "dark" ? asked : null) ?? localStorage.getItem("theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
       document.documentElement.classList.toggle("dark", theme === "dark");
+      // JavaScript is on, so the plain fallback below never shows; the page's own paper colour
+      // holds the screen until the app paints.
+      document.documentElement.classList.add("js");
     </script>
+    <style>
+      html { background: #f4f3ef; color-scheme: light; }
+      html.dark { background: #0f0f0e; color-scheme: dark; }
+      html.js #fallback { display: none; }
+    </style>
   </head>
   <body>
     <!-- What crawlers and no-JS readers see; React replaces it on load -->
     <div id="root">
-      <main style="max-width: 640px; margin: 64px auto; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.6">
+      <main id="fallback" style="max-width: 640px; margin: 64px auto; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.6">
         <h1>Safety Match</h1>
-        <p>A React button you have to strike before it works. Drag a match across the strip to light it, then press while it burns, and the strip goes up in flames. Built with React and Tailwind CSS; installs with the shadcn CLI.</p>
+        <p>A React confirm button you strike like a real match before it works. Drag the match across the strip to light it, then press while it burns: the action fires, the strip goes up in flames, and the box turns over to a fresh side. Wait too long and the match goes out. Built with React, Motion and Tailwind CSS; installs with the shadcn CLI. Works with mouse, touch, keyboard and screen readers, and respects reduced motion.</p>
         <p><a href="https://github.com/dhruxvsharma/safety-match">Source on GitHub</a></p>
-        <p>Designed and built by <a href="https://x.com/dhruxvsharma">Dhruv Sharma (@dhruxvsharma)</a>, a designer studying UX and interaction design, with a strong interest in design engineering, and a video editor and content creator. Also on <a href="https://www.linkedin.com/in/dhruxvsharma/">LinkedIn</a> and <a href="https://github.com/dhruxvsharma">GitHub</a>.</p>
+        <p>Designed and built by <a href="https://x.com/dhruxvsharma">Dhruv Sharma (@dhruxvsharma)</a>, a designer learning design engineering, and a video editor and content creator. Also on <a href="https://www.linkedin.com/in/dhruxvsharma/">LinkedIn</a> and <a href="https://github.com/dhruxvsharma">GitHub</a>. Also by Dhruv: <a href="https://bubble-wrap-button.vercel.app/">Bubble Wrap Button</a>, a confirm button you pop open, featured on Vibrant Design; <a href="https://tamper-seal-button.vercel.app/">Tamper Seal Button</a>, sealed shut until you peel the tape; and <a href="https://notchbar-kappa.vercel.app/">Notchbar</a>, a navbar that hangs from the top of the page.</p>
       </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>

@@ -1,8 +1,10 @@
 # Safety Match
 
-**A React button you have to strike a match on before it works.**
+**A React confirm button you have to strike a match on before it works.**
 
 [Live demo](https://safety-match.vercel.app) · [Install](#use-it-in-your-project) · [Props](#props) · [Good to know](#good-to-know)
+
+[![Safety Match: a lit match beside the button's name](https://safety-match.vercel.app/og.png?v=2)](https://safety-match.vercel.app)
 
 A safety match only strikes on its own box. This button is the rough brown striker on the side of one. Over the button your pointer becomes a match, and clicking does nothing on its own: hold the button down and drag the match quickly across the strip to strike it. It sparks, catches and burns in your hand. Press while it's lit and the action fires. The flame sets the strip alight, fire runs out through it, print and all, and it burns through to nothing. Then the box is turned over to the fresh strip on its other side. Wait too long and the match burns down and goes out.
 
@@ -96,7 +98,9 @@ Any other `<button>` attributes are passed through to the button.
 
 ## Author
 
-Designed and built by **Dhruv Sharma** ([@dhruxvsharma](https://x.com/dhruxvsharma)), a designer studying UX and interaction design, with a strong interest in design engineering. I also edit videos and make content. Find me as **dhruxvsharma** on [X](https://x.com/dhruxvsharma), [LinkedIn](https://www.linkedin.com/in/dhruxvsharma/) and [GitHub](https://github.com/dhruxvsharma).
+Designed and built by **Dhruv Sharma** ([@dhruxvsharma](https://x.com/dhruxvsharma)), a designer learning design engineering. I also edit videos and make content. Find me as **dhruxvsharma** on [X](https://x.com/dhruxvsharma), [LinkedIn](https://www.linkedin.com/in/dhruxvsharma/) and [GitHub](https://github.com/dhruxvsharma).
+
+More of my buttons and bits: [Bubble Wrap Button](https://bubble-wrap-button.vercel.app) (featured on Vibrant Design), [Tamper Seal Button](https://tamper-seal-button.vercel.app) and [Notchbar](https://notchbar-kappa.vercel.app).
 
 If you use it, a star on the repo helps other people find it.
 
