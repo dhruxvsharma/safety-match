@@ -1421,7 +1421,7 @@ function Wordmark() {
 const ALSO = [
   { name: "Bubble Wrap", kind: "Button", href: "https://bubble-wrap-button.vercel.app", image: "https://bubble-wrap-button.vercel.app/og.png?v=2", text: "A confirm button you pop open. Featured on Vibrant Design." },
   { name: "Tamper Seal", kind: "Button", href: "https://tamper-seal-button.vercel.app", image: "https://tamper-seal-button.vercel.app/og.png", text: "Sealed shut until you peel the tape." },
-  { name: "Notchbar", kind: "Navbar", href: "https://notchbar-kappa.vercel.app", image: "https://notchbar-kappa.vercel.app/og.png", text: "A navbar that hangs from the top of the page." },
+  { name: "Hedwig at Home", kind: "Button", href: "https://hedwig-at-home.vercel.app", image: "https://hedwig-at-home.vercel.app/og.jpg", text: "An owl flies off with your invite and brings back the answer." },
 ];
 
 const SOCIALS = [
@@ -1517,7 +1517,7 @@ function Author() {
         />
         <div className="min-w-0 flex-1">
           <Name />
-          <p className="mt-1 text-[13.5px] leading-5 text-pretty text-subtle">Designer learning design engineering, with a soft spot for interfaces you can feel.</p>
+          <p className="mt-1 text-[13.5px] leading-5 text-pretty text-subtle">UX and product designer learning design engineering, with a soft spot for interfaces you can feel.</p>
         </div>
         <div className="flex items-center gap-1.5 max-sm:basis-full max-sm:border-t max-sm:border-line max-sm:pt-4">
           {SOCIALS.map((s) => (
@@ -1595,7 +1595,12 @@ function Footer() {
       <Row className="border-b-0">
         <Wordmark />
         <div className="flex h-12 items-center justify-between border-t border-line px-5 text-[12.5px] text-subtle sm:px-8">
-          <span>© 2026 Dhruv Sharma</span>
+          <span>
+            © 2026{" "}
+            <a href="https://dhruxv.framer.website/" target="_blank" rel="me noopener" className="underline decoration-line underline-offset-4 transition-colors duration-200 hover:text-foreground">
+              Dhruv Sharma
+            </a>
+          </span>
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0 })}
